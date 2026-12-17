@@ -28,7 +28,7 @@ phy6220-dev/
 └── NOTICE            # 第三方来源说明
 ```
 
-> **本仓库不包含**：`tools/csky_toolchain/`（官方工具链，~400MB）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。这些通过 `setup_env.sh` / `apply_yoc_patches.sh` 安装。
+> **本仓库不包含**：官方 C-SKY 工具链（默认放 `~/csky_toolchain`）、`~/csky_wrapper`（setup 生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。官方部分通过 `setup_env.sh` / `apply_yoc_patches.sh` 安装到 `~/yoc_workspace` 等位置。
 
 ## 环境要求
 

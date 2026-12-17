@@ -17,7 +17,7 @@ SRC_DIR="$YOC_WORKSPACE/solutions/$SOLUTION"
 # 工具链优先级：PATH 已有 > macOS wrapper > 项目内工具链
 if command -v csky-abiv2-elf-gcc >/dev/null 2>&1; then :;
 elif [ -d "$HOME/csky_wrapper" ]; then export PATH="$HOME/csky_wrapper:$PATH";
-elif [ -d "$PROJECT_DIR/tools/csky_toolchain/bin" ]; then export PATH="$PROJECT_DIR/tools/csky_toolchain/bin:$PATH";
+elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin:$PATH";
 fi
 
 [ -d "$SRC_DIR" ] || { echo "solution 不存在: $SRC_DIR（先跑 scripts/setup_env.sh）"; exit 1; }

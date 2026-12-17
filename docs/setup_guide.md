@@ -68,8 +68,10 @@ colima ssh-config > ~/.colima/colima_ssh_config
 
 ### 3.1 工具链位置
 
+默认安装位置：`~/csky_toolchain/bin/`（不放在仓库内，可用 `CSKY_TOOLCHAIN_DIR` 覆盖）
+
 ```
-tools/csky_toolchain/bin/
+~/csky_toolchain/bin/
 ├── csky-elfabiv2-gcc          # C 编译器 (v6.3.0)
 ├── csky-elfabiv2-ld           # 链接器
 ├── csky-elfabiv2-objcopy      # 格式转换
@@ -85,8 +87,8 @@ tools/csky_toolchain/bin/
 ```bash
 # ~/csky_wrapper/csky-elfabiv2-gcc 示例：
 #!/bin/bash
-export HOME="${HOME:-/Users/your_username}"
-TOOLCHAIN_DIR="/Users/your_username/codes/phy6220-dev/tools/csky_toolchain/bin"
+export HOME="${HOME:-$HOME}"
+TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin"
 TOOL_NAME=$(basename "$0")
 SSH_CONFIG="$HOME/.colima/colima_ssh_config"
 CWD="$(pwd)"
@@ -851,9 +853,8 @@ phy6220-dev/
 │   ├── make_prim_from_elf.sh             # objcopy 出 yoc_new.bin
 │   └── patch_yoctools.py                 # yoctools macOS 归档兼容 patch
 ├── tools/
-│   ├── csky_toolchain/                   # CSKY 交叉编译器（官方）
-│   ├── csky_wrapper/                     # macOS→Colima SSH 桥接
 │   └── flasher/                          # 烧录工具（详见 flasher_tools.md）
+# 注：csky_toolchain/ 与 csky_wrapper/ 位于仓库外（~/csky_toolchain、~/csky_wrapper），由 setup 生成/安装
 │       ├── phy6220_flash.py              #   底层协议库
 │       ├── enter_download.py             #   软/硬入口（AT+REBOOT / DTR）
 │       ├── flash_new_prim.py             #   ★主烧录脚本（boot+prim+回APP）

@@ -36,8 +36,6 @@ phy6220-dev/
 │   ├── setup_env.sh           # 一键搭建官方环境 + 私有工具
 │   └── patch_yoctools.py      # yoctools macOS 兼容性 patch
 ├── tools/
-│   ├── csky_wrapper/          # CSKY 工具链 SSH wrapper（macOS→VM 桥接）
-│   ├── csky_toolchain/        # CSKY 编译器（T-Head 官方下载，未修改）
 │   └── flasher/
 │       ├── phy6220_flash.py   # Flash 烧录底层库（基于 pvvx 开源，适配 PHY6220）
 │       ├── enter_download.py  # 进下载：软入口(AT+REBOOT)/硬入口(DTR)，含重试与兜底

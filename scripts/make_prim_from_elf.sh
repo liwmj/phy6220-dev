@@ -13,7 +13,7 @@ LOG="${LOG:-/tmp/prim_make.log}"
 [ -f "$YOC_VENV/bin/activate" ] && source "$YOC_VENV/bin/activate"
 if command -v csky-abiv2-elf-gcc >/dev/null 2>&1; then :;
 elif [ -d "$HOME/csky_wrapper" ]; then export PATH="$HOME/csky_wrapper:$PATH";
-elif [ -d "$PROJECT_DIR/tools/csky_toolchain/bin" ]; then export PATH="$PROJECT_DIR/tools/csky_toolchain/bin:$PATH";
+elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin:$PATH";
 fi
 
 [ -f "$SRC_DIR/yoc.elf" ] || { echo "缺少 $SRC_DIR/yoc.elf（先跑 build_helloworld.sh）"; exit 1; }

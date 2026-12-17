@@ -46,31 +46,42 @@ python3 "$SCRIPT_DIR/patch_yoctools.py" || true
 echo "✓ Python 环境就绪: $YOC_VENV"
 
 # ---------- 3. C-SKY 工具链 wrapper (macOS) ----------
+# 工具链默认放在 ~/csky_toolchain（不放仓库内），可用 CSKY_TOOLCHAIN_DIR 覆盖
+CSKY_TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}"
+export CSKY_TOOLCHAIN_DIR
 if [ "$OS" = "Darwin" ]; then
-  TC_BIN="$PROJECT_DIR/tools/csky_toolchain/bin"
-  if [ -x "$TC_BIN/csky-elfabiv2-gcc" ]; then
+  TC_BIN="$CSKY_TOOLCHAIN_DIR/bin"
+  if [ -x "$TC_BIN/csky-elfabiv2-gcc" ] || [ -x "$TC_BIN/csky-abiv2-elf-gcc" ]; then
     mkdir -p "$HOME/csky_wrapper"
-    for t in gcc ld objcopy objdump as ar nm ranlib readelf size strings strip g++; do
+    for t in gcc g++ cpp ld as ar nm objcopy objdump ranlib readelf size strings strip addr2line elfedit gcov gprof; do
       W="$HOME/csky_wrapper/csky-abiv2-elf-$t"
-      cat > "$W" <<EOF
+      cat > "$W" <<'WRAP'
 #!/bin/bash
-export HOME="\${HOME:-$HOME}"
-SSH_CONFIG="$HOME/.colima/colima_ssh_config"
-CWD="\$(pwd)"
-cmd="cd '\$CWD' && exec $TC_BIN/csky-elfabiv2-$t"
-for a in "\$@"; do cmd="\$cmd '\${a//\'/\'\\\\\'\'}'"; done
-exec ssh -F "\$SSH_CONFIG" colima "\$cmd"
-EOF
+# CSKY toolchain wrapper: 在 macOS 上通过 Colima 运行 x86_64 Linux 工具
+: "${CSKY_TOOLCHAIN_DIR:=$HOME/csky_toolchain}"
+: "${COLIMA_SSH_CONFIG:=$HOME/.colima/colima_ssh_config}"
+: "${QEMU_LD_PREFIX:=$HOME/x86_64-rootfs}"
+export QEMU_LD_PREFIX
+TOOL_NAME=$(basename "$0")
+CWD="$(pwd)"
+cmd="cd '$CWD' && exec '$CSKY_TOOLCHAIN_DIR/bin/$TOOL_NAME'"
+for arg in "$@"; do
+    esc=${arg//\'/\'\\\'\'}
+    cmd="$cmd '$esc'"
+done
+exec ssh -F "$COLIMA_SSH_CONFIG" colima "$cmd"
+WRAP
       chmod +x "$W"
     done
-    echo "✓ 已生成工具链 wrapper: $HOME/csky_wrapper"
+    echo "✓ 已生成工具链 wrapper: $HOME/csky_wrapper (toolchain: $CSKY_TOOLCHAIN_DIR)"
   else
     echo "⚠ 未找到 C-SKY 工具链: $TC_BIN"
-    echo "  请将官方 csky-elfabiv2 工具链解压到 tools/csky_toolchain/ 后重跑本脚本"
+    echo "  请将官方 csky-elfabiv2 工具链解压到 $CSKY_TOOLCHAIN_DIR（应存在 $CSKY_TOOLCHAIN_DIR/bin/csky-elfabiv2-gcc）后重跑"
   fi
 else
+  [ -d "$CSKY_TOOLCHAIN_DIR/bin" ] && export PATH="$CSKY_TOOLCHAIN_DIR/bin:$PATH"
   command -v csky-abiv2-elf-gcc >/dev/null 2>&1 && echo "✓ 使用系统 C-SKY 工具链" \
-    || echo "⚠ 未找到 csky-abiv2-elf-gcc，请安装官方工具链并加入 PATH"
+    || echo "⚠ 未找到 csky-abiv2-elf-gcc，请安装工具链并加入 PATH（或设 CSKY_TOOLCHAIN_DIR）"
 fi
 
 # ---------- 4. YoC 工作区 ----------
