@@ -1,0 +1,33 @@
+name: __PROJECT_NAME__
+version: v1.0.0
+description: PHY6220 YoC solution
+
+type: solution
+
+sdk_chip:
+  - sdk_chip_phy6220: v7.7.0
+depends:
+  - sdk_chip_phy6220: v7.7.0
+
+hw_info:
+  cpu_id: cpu0
+  board_name: phy6220_evb
+  chip_name: chip_phy6220
+  cpu_name: CK802
+  ld_script: configs/gcc_csky.ld
+  toolchain_prefix: csky-abiv2-elf
+
+build_config:
+  cflag: '-Os'
+  include:
+    - app/include
+  ldflag: '-Wl,-zmax-page-size=1024 -Wl,-Map=yoc.map'
+
+mkflash_script: mkflash.sh
+
+source_file:
+  - app/src/*.c
+  - app/src/*.cpp
+
+def_config:
+  CONFIG_DEBUG: 2

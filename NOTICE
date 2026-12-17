@@ -1,0 +1,18 @@
+PHY6220 YoC Devkit
+Copyright (c) 2026 liwmj
+
+This product includes software derived from third parties:
+
+1. phy6220_flash.py
+   Based on rdwr_phy62x2.py by pvvx (https://github.com/pvvx/PHY62x2).
+   Adapted for the PHY6220 (C-SKY) target. Please refer to the upstream
+   project for its original license terms.
+
+2. YoC SDK / board / chip components
+   Apache License 2.0, Copyright (C) Alibaba Group Holding Limited and
+   T-Head (C-SKY). These components are NOT redistributed in this
+   repository; they are fetched via `yoc install` / provided by the SDK.
+
+3. C-SKY toolchain (csky-abiv2-elf-*)
+   Provided by T-Head. NOT redistributed in this repository due to size
+   and licensing; install it separately or use the provided Docker image.

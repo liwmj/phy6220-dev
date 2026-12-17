@@ -1,0 +1,28 @@
+# ===== 官方 / 大体积：不入库，由 setup_env 获取 =====
+/tools/csky_toolchain/
+/tools/csky_wrapper/
+/sdk/
+/board/
+/docs/*.pdf
+
+# ===== 一次性诊断 / 历史产物 =====
+/tools/flasher/archive/
+/firmware/archive/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ===== 构建产物 =====
+/out/
+/generated/
+*.o
+*.elf
+*.map
+*.asm
+*.log
+
+# ===== 系统 =====
+.DS_Store
