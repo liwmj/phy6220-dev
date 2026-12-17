@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # 通用构建：在 YoC 工作区编译指定 solution，产物 yoc.elf
 # 用法: ./build_helloworld.sh [solution]
-# 环境变量: YOC_WORKSPACE(默认 ~/yoc_workspace) YOC_VENV(~/.yoc_venv) JOBS(1) LOG(/tmp/yoc_build.log)
+# 环境变量: YOC_WORKSPACE(默认 ~/yoc_workspace) YOC_VENV(~/yoc_venv) JOBS(1) LOG(/tmp/yoc_build.log)
 set +e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/env.sh"
 YOC_WORKSPACE="${YOC_WORKSPACE:-$HOME/yoc_workspace}"
 YOC_VENV="${YOC_VENV:-$HOME/yoc_venv}"
 SOLUTION="${1:-${SOLUTION:-helloworld}}"
@@ -17,7 +19,7 @@ SRC_DIR="$YOC_WORKSPACE/solutions/$SOLUTION"
 # 工具链优先级：PATH 已有 > macOS wrapper > 项目内工具链
 if command -v csky-abiv2-elf-gcc >/dev/null 2>&1; then :;
 elif [ -d "$HOME/csky_wrapper" ]; then export PATH="$HOME/csky_wrapper:$PATH";
-elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin:$PATH";
+elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin:$PATH";
 fi
 
 [ -d "$SRC_DIR" ] || { echo "solution 不存在: $SRC_DIR（先跑 scripts/setup_env.sh）"; exit 1; }

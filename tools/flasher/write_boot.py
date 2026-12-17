@@ -3,15 +3,16 @@
 安全烧录 boot 固件到 flash 0x9000
 只擦除 0x9000 扇区，不影响 bomtb 等其他分区
 """
+import os
 import serial, time, sys, io
 
-sys.path.insert(0, '/Users/liwmj/codes/国强标工程源码/phy6220-dev/tools/flasher')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from phy6220_flash import phyflasher, ParseHexFile
 from fcds_guard import check_erase_safe
 
-PORT = '/dev/cu.usbserial-BG03H6FY'
+from config import SERIAL_PORT as PORT
 BINFILE = sys.argv[1] if len(sys.argv) > 1 else \
-    '/Users/liwmj/codes/国强标工程源码/phy6220-dev/firmware/hello_world.bin'
+    os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'firmware', 'hello_world.bin')
 
 # 读取 bin 文件
 with open(BINFILE, 'rb') as f:

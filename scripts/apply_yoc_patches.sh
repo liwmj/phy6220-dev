@@ -4,6 +4,8 @@
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/env.sh"
 YOC_WORKSPACE="${YOC_WORKSPACE:-$HOME/yoc_workspace}"
 BOARD_DIR="$YOC_WORKSPACE/boards/phy6220_evb"
 SRC="$PROJECT_DIR/overlay/board_phy6220_evb"

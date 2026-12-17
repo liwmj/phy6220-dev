@@ -25,7 +25,7 @@ import struct
 from fcds_guard import check_erase_safe
 
 # 路径配置
-PORT = '/dev/cu.usbserial-BG03H6FY'
+from config import SERIAL_PORT as PORT
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))  # phy6220-dev/
 BOMTB_SRC = os.path.expanduser('~/yoc_workspace/boards/phy6220_evb/bootimgs/bomtb')

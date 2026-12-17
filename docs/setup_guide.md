@@ -68,56 +68,55 @@ colima ssh-config > ~/.colima/colima_ssh_config
 
 ### 3.1 工具链位置
 
-默认安装位置：`~/csky_toolchain/bin/`（不放在仓库内，可用 `CSKY_TOOLCHAIN_DIR` 覆盖）
+默认安装位置：`~/yoc_sdk/csky_toolchain/bin/`（与 `~/yoc_sdk` 下其他官方资产放一起，不放在仓库内；可用 `CSKY_TOOLCHAIN_DIR` 覆盖）
 
 ```
-~/csky_toolchain/bin/
-├── csky-elfabiv2-gcc          # C 编译器 (v6.3.0)
-├── csky-elfabiv2-ld           # 链接器
-├── csky-elfabiv2-objcopy      # 格式转换
-├── csky-elfabiv2-objdump      # 反汇编
-├── csky-elfabiv2-as           # 汇编器
-└── csky-elfabiv2-gdb          # 调试器
+~/yoc_sdk/csky_toolchain/bin/
+├── csky-abiv2-elf-gcc         # C 编译器 (v6.3.0)，SCons 用这个名字
+├── csky-elfabiv2-gcc          # 同一套工具的另一种命名（官方包内两者都有）
+├── csky-abiv2-elf-ld          # 链接器
+├── csky-abiv2-elf-objcopy     # 格式转换
+├── csky-abiv2-elf-objdump     # 反汇编
+├── csky-abiv2-elf-as          # 汇编器
+└── csky-abiv2-elf-gdb         # 调试器
 ```
 
 ### 3.2 Wrapper 脚本（macOS → Linux VM）
 
-工具链是 x86_64 Linux 二进制，需要 wrapper 脚本通过 SSH 在 Colima VM 中执行：
+工具链是 x86_64 Linux 二进制，需要 wrapper 脚本通过 SSH 在 Colima VM 中执行。wrapper 由 `scripts/setup_env.sh` 自动生成到 `~/csky_wrapper`，内容不含任何硬编码用户路径：
 
 ```bash
-# ~/csky_wrapper/csky-elfabiv2-gcc 示例：
 #!/bin/bash
-export HOME="${HOME:-$HOME}"
-TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}/bin"
+# ~/csky_wrapper/csky-abiv2-elf-gcc
+: "${HOME:=$(eval echo "~$(id -un)")}"   # SCons 等调用方可能清空 HOME
+: "${CSKY_TOOLCHAIN_DIR:=$HOME/yoc_sdk/csky_toolchain}"
+: "${COLIMA_SSH_CONFIG:=$HOME/.colima/colima_ssh_config}"
+: "${QEMU_LD_PREFIX:=$HOME/x86_64-rootfs}"
+export QEMU_LD_PREFIX
 TOOL_NAME=$(basename "$0")
-SSH_CONFIG="$HOME/.colima/colima_ssh_config"
 CWD="$(pwd)"
-cmd="cd '$CWD' && exec ${TOOLCHAIN_DIR}/${TOOL_NAME}"
+cmd="cd '$CWD' && exec '$CSKY_TOOLCHAIN_DIR/bin/$TOOL_NAME'"
 for arg in "$@"; do
-    escaped=${arg//\'/\'\\\'\'}
-    cmd="$cmd '$escaped'"
+    esc=${arg//\'/\'\\\'\'}
+    cmd="$cmd '$esc'"
 done
-exec ssh -F "$SSH_CONFIG" colima "$cmd"
+exec ssh -F "$COLIMA_SSH_CONFIG" colima "$cmd"
 ```
 
-为所有工具创建 wrapper：
+重新生成（会按 `CSKY_TOOLCHAIN_DIR` 更新所有 wrapper）：
+
 ```bash
-mkdir -p ~/csky_wrapper
-for tool in csky-elfabiv2-gcc csky-elfabiv2-ld csky-elfabiv2-objcopy csky-elfabiv2-objdump csky-elfabiv2-as; do
-    cp ~/csky_wrapper/csky-elfabiv2-gcc ~/csky_wrapper/$tool
-done
+bash scripts/setup_env.sh
 ```
 
-将 wrapper 加入 PATH：
-```bash
-echo 'export PATH="$HOME/csky_wrapper:$PATH"' >> ~/.zshrc
-```
+`scripts/env.sh` 在 macOS 上自动把 `~/csky_wrapper` 加入 PATH（Linux 上则直接用 `$CSKY_TOOLCHAIN_DIR/bin`），无需手改 `~/.zshrc`。
 
 ### 3.3 验证工具链
 
 ```bash
-csky-elfabiv2-gcc --version
-# csky-elfabiv2-gcc (GCC) 6.3.0
+bash scripts/check_env.sh          # 打印解析后的配置并逐项检查
+csky-abiv2-elf-gcc --version
+# csky-abiv2-elf-gcc (T-HEAD C-SKY Tools V3.10.29 ...) 6.3.0
 ```
 
 ---
@@ -848,14 +847,18 @@ phy6220-dev/
 │   ├── production.md                     # 量产准备：FCDS、MAC、bomtb、分区
 │   └── *.pdf                             # 数据手册、原理图
 ├── scripts/                              # 构建封装（编译/打包）
+│   ├── env.sh                            # ★唯一配置源（环境变量 > .env > 默认值）
 │   ├── setup_env.sh                      # 一键搭建环境
+│   ├── check_env.sh                      # 自检：打印配置 + 依赖检查
 │   ├── build_helloworld.sh               # scons -j1 编译
 │   ├── make_prim_from_elf.sh             # objcopy 出 yoc_new.bin
+│   ├── apply_yoc_patches.sh              # 覆盖官方 board 补丁（overlay/）
+│   ├── new_project.sh                    # 从 templates/ 新建 solution
 │   └── patch_yoctools.py                 # yoctools macOS 归档兼容 patch
 ├── tools/
 │   └── flasher/                          # 烧录工具（详见 flasher_tools.md）
-# 注：csky_toolchain/ 与 csky_wrapper/ 位于仓库外（~/csky_toolchain、~/csky_wrapper），由 setup 生成/安装
 │       ├── phy6220_flash.py              #   底层协议库
+│       ├── config.py                     #   串口配置（SERIAL_PORT / SERIAL_BAUD）
 │       ├── enter_download.py             #   软/硬入口（AT+REBOOT / DTR）
 │       ├── flash_new_prim.py             #   ★主烧录脚本（boot+prim+回APP）
 │       ├── write_boot.py / recover.py    #   单区烧录 / 断电恢复
@@ -868,3 +871,5 @@ phy6220-dev/
 ├── firmware/                             # 裸机诊断/验证固件
 └── README.md
 ```
+
+> 仓库外（官方资产，setup 生成/安装）：`~/yoc_sdk/csky_toolchain`（工具链）、`~/csky_wrapper`（macOS wrapper）、`~/yoc_workspace`（YoC SDK/board/solutions）、`~/yoc_venv`（Python 环境）。

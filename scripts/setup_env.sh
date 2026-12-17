@@ -5,6 +5,8 @@
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/env.sh"
 YOC_WORKSPACE="${YOC_WORKSPACE:-$HOME/yoc_workspace}"
 YOC_VENV="${YOC_VENV:-$HOME/yoc_venv}"
 OS="$(uname -s)"
@@ -46,8 +48,8 @@ python3 "$SCRIPT_DIR/patch_yoctools.py" || true
 echo "✓ Python 环境就绪: $YOC_VENV"
 
 # ---------- 3. C-SKY 工具链 wrapper (macOS) ----------
-# 工具链默认放在 ~/csky_toolchain（不放仓库内），可用 CSKY_TOOLCHAIN_DIR 覆盖
-CSKY_TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/csky_toolchain}"
+# 工具链默认放在 ~/yoc_sdk/csky_toolchain（不放仓库内），可用 CSKY_TOOLCHAIN_DIR 覆盖
+CSKY_TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}"
 export CSKY_TOOLCHAIN_DIR
 if [ "$OS" = "Darwin" ]; then
   TC_BIN="$CSKY_TOOLCHAIN_DIR/bin"
@@ -58,7 +60,9 @@ if [ "$OS" = "Darwin" ]; then
       cat > "$W" <<'WRAP'
 #!/bin/bash
 # CSKY toolchain wrapper: 在 macOS 上通过 Colima 运行 x86_64 Linux 工具
-: "${CSKY_TOOLCHAIN_DIR:=$HOME/csky_toolchain}"
+: "${HOME:=$(cd && pwd)}"   # SCons 等调用方可能清空 HOME，回退到 passwd 家目录
+: "${HOME:=$(eval echo "~$(id -un)")}"
+: "${CSKY_TOOLCHAIN_DIR:=$HOME/yoc_sdk/csky_toolchain}"
 : "${COLIMA_SSH_CONFIG:=$HOME/.colima/colima_ssh_config}"
 : "${QEMU_LD_PREFIX:=$HOME/x86_64-rootfs}"
 export QEMU_LD_PREFIX

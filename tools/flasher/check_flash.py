@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """检查 flash 关键分区数据"""
+from config import SERIAL_PORT
 import serial, time
 
-ser = serial.Serial('/dev/cu.usbserial-BG03H6FY', 115200, timeout=1.0)
+ser = serial.Serial(SERIAL_PORT, 115200, timeout=1.0)
 
 def rdreg(addr):
     cmd = f'rdreg{addr:08x} '.encode()

@@ -6,12 +6,43 @@
 2. **私有内容自包含**：所有自定义工具、脚本、固件都在 `phy6220-dev/` 内
 3. **patch 不改源码**：需要修改官方行为时，用 patch 脚本处理（可重放）
 4. **一键搭建**：`scripts/setup_env.sh` 自动完成所有环境配置
+5. **唯一配置源**：路径/串口只从 `scripts/env.sh` 解析，脚本内不写死任何用户路径
+
+## 配置体系：一个入口，三层优先级
+
+所有脚本（build / make_prim / setup / patches / new_project）与 flasher 都从同一处取配置：
+
+```
+优先级：已导出的环境变量  >  仓库根 .env  >  env.sh 内置默认值
+```
+
+| 变量 | 默认值 | 作用 |
+|------|--------|------|
+| `YOC_SDK_HOME` | `~/yoc_sdk` | 官方资产根目录 |
+| `CSKY_TOOLCHAIN_DIR` | `$YOC_SDK_HOME/csky_toolchain` | 工具链位置（Linux 直接用，macOS 由 wrapper 转发） |
+| `YOC_WORKSPACE` | `~/yoc_workspace` | YoC SDK / board / solutions |
+| `YOC_VENV` | `~/yoc_venv` | Python + yoctools + SCons |
+| `SERIAL_PORT` | `/dev/cu.usbserial-BG03H6FY` | flasher 串口（`tools/flasher/config.py` 读取） |
+| `SERIAL_BAUD` | `115200` | 串口波特率 |
+| `JOBS` | `1` | scons 并发数（-j1 防止 Colima SSH 崩溃） |
+
+落地方式：
+
+- `cp .env.example .env` 做本机个性化（`.env` 已 gitignore）；团队/CI 用环境变量覆盖，不改文件。
+- `bash scripts/check_env.sh` 打印最终生效值并逐项检查依赖，排障先跑它。
+- 临时换板/换工具链：`SERIAL_PORT=... bash ...` 或 `CSKY_TOOLCHAIN_DIR=... bash ...`，即用即弃。
+- Docker：镜像内 `/opt/csky_toolchain/bin` 已在 PATH，变量名不变，只是由容器环境提供值（`-e SERIAL_PORT=... -e YOC_WORKSPACE=...`）。同一套脚本在 macOS / Linux / Docker 下通用。
 
 ## 目录布局
 
 ### 官方环境（不修改，标准安装）
 
 ```
+~/yoc_sdk/                     # 官方资产根目录（YOC_SDK_HOME）
+└── csky_toolchain/            # C-SKY 工具链（x86_64 Linux 二进制）
+
+~/csky_wrapper/                # macOS 专用：工具链 wrapper（setup 生成，无硬编码路径）
+
 ~/yoc_workspace/               # YoC SDK 工作空间（yoc install 安装）
 ├── components/                # 公共组件（aos, rhino, ble_host 等）
 ├── boards/phy6220_evb/        # 板级支持包
@@ -33,11 +64,20 @@
 ```
 phy6220-dev/
 ├── scripts/
+│   ├── env.sh                 # ★唯一配置源（环境变量 > .env > 默认值）
 │   ├── setup_env.sh           # 一键搭建官方环境 + 私有工具
+│   ├── check_env.sh           # 自检：打印配置 + 依赖检查
+│   ├── apply_yoc_patches.sh   # overlay/ 覆盖官方 board 补丁（幂等）
+│   ├── new_project.sh         # 从 templates/ 生成新 solution
 │   └── patch_yoctools.py      # yoctools macOS 兼容性 patch
+├── overlay/                   # 官方 board 的最小补丁（uart 注册 + CliRegion KEEP）
+├── templates/solution/        # 新工程脚手架（SConstruct/package.yaml/app/...）
+├── docker/                    # Linux x86_64 可复现构建（Dockerfile + build/run）
+├── .env.example               # 配置模板（复制为 .env 生效）
 ├── tools/
 │   └── flasher/
 │       ├── phy6220_flash.py   # Flash 烧录底层库（基于 pvvx 开源，适配 PHY6220）
+│       ├── config.py          # 串口配置（SERIAL_PORT / SERIAL_BAUD）
 │       ├── enter_download.py  # 进下载：软入口(AT+REBOOT)/硬入口(DTR)，含重试与兜底
 │       ├── flash_new_prim.py  # ★主烧录脚本：boot+prim 烧录、回 APP、全程日志
 │       ├── write_boot.py      # 只烧 boot 扇区（0x9000）

@@ -23,7 +23,7 @@ import sys
 import os
 import io
 
-PORT = '/dev/cu.usbserial-BG03H6FY'
+from config import SERIAL_PORT as PORT
 FCDS_FLASH_OFFSET = 0x4000
 FCDS_MEM_ADDR = 0x11004000
 FCDS_SIZE = 0x1000  # 4KB

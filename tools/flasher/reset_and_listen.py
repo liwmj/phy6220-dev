@@ -6,7 +6,7 @@
 """
 import serial, time, sys
 
-PORT = '/dev/cu.usbserial-BG03H6FY'
+from config import SERIAL_PORT as PORT
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 30.0
 
 p = serial.Serial(PORT, 115200, timeout=0.3)

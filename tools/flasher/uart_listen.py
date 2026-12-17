@@ -24,7 +24,7 @@ import threading
 import termios
 import tty
 
-PORT = '/dev/cu.usbserial-BG03H6FY'
+from config import SERIAL_PORT as PORT
 baud = int(sys.argv[1]) if len(sys.argv) > 1 else 115200
 
 ser = serial.Serial(PORT, baud, timeout=0.05)

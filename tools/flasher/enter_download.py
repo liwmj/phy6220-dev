@@ -233,7 +233,7 @@ if __name__ == '__main__':
     ap.add_argument('--app-wait', type=float, default=3.5)
     a = ap.parse_args()
 
-    PORT = '/dev/cu.usbserial-BG03H6FY'
+    from config import SERIAL_PORT as PORT
     p = serial.Serial(PORT, 115200, timeout=0.08)
     p.dtr = False
     p.rts = True                # 先保证 APP 在跑

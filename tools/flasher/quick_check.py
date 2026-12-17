@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """快速验证串口输出"""
+from config import SERIAL_PORT
 import serial, time
 
-ser = serial.Serial('/dev/cu.usbserial-BG03H6FY', 115200, timeout=0.1)
+ser = serial.Serial(SERIAL_PORT, 115200, timeout=0.1)
 ser.dtr = True
 ser.rts = True
 time.sleep(0.1)

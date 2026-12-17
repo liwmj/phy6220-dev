@@ -15,6 +15,7 @@ RUN pip install --no-cache-dir "yoctools==2.1.11" "scons==3.1.2" pyserial
 
 # C-SKY 工具链（运行时挂载到此处）
 ENV PATH="/opt/csky_toolchain/bin:${PATH}"
+ENV CSKY_TOOLCHAIN_DIR=/opt/csky_toolchain
 # 容器内直接用系统 Python，无需 venv
 ENV YOC_WORKSPACE=/yoc_workspace
 ENV YOC_VENV=/usr/local

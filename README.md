@@ -28,7 +28,7 @@ phy6220-dev/
 └── NOTICE            # 第三方来源说明
 ```
 
-> **本仓库不包含**：官方 C-SKY 工具链（默认放 `~/csky_toolchain`）、`~/csky_wrapper`（setup 生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。官方部分通过 `setup_env.sh` / `apply_yoc_patches.sh` 安装到 `~/yoc_workspace` 等位置。
+> **本仓库不包含**：官方 C-SKY 工具链（默认 `~/yoc_sdk/csky_toolchain`）、`~/csky_wrapper`（setup 生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。官方部分通过 `setup_env.sh` / `apply_yoc_patches.sh` 安装到 `~/yoc_workspace` 等位置。
 
 ## 环境要求
 
@@ -43,8 +43,12 @@ phy6220-dev/
 git clone https://github.com/liwmj/phy6220-dev.git
 cd phy6220-dev
 
+# 0) 个性化配置（可选）：复制 .env 改串口/路径；不复制则用默认值
+cp .env.example .env
+
 # 1) 搭建官方环境（安装 SDK / 工具链包装 / Python 依赖）
 bash scripts/setup_env.sh
+bash scripts/check_env.sh                # 自检：打印解析后的配置 + 依赖检查
 
 # 2) 给官方 board 打补丁（UART 注册 + CliRegion）
 bash scripts/apply_yoc_patches.sh
@@ -53,10 +57,13 @@ bash scripts/apply_yoc_patches.sh
 bash scripts/build_helloworld.sh          # scons --board=phy6220_evb -j1 -> yoc.elf
 bash scripts/make_prim_from_elf.sh        # objcopy -> yoc_new.bin
 
-# 4) 烧录（自动进/出下载模式）
+# 4) 烧录（自动进/出下载模式；串口可用 SERIAL_PORT 覆盖）
 cd tools/flasher
-python3 flash_new_prim.py
+SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 ```
+
+> 所有路径/串口只有一个来源：`scripts/env.sh`。优先级 **已导出环境变量 > 仓库根 `.env` > 默认值**。
+> 变量清单见 `.env.example`：`YOC_SDK_HOME`、`CSKY_TOOLCHAIN_DIR`、`YOC_WORKSPACE`、`YOC_VENV`、`SERIAL_PORT`、`SERIAL_BAUD`、`JOBS`。
 
 ### Docker（可选，Linux 可复现）
 

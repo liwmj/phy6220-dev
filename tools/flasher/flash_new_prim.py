@@ -18,11 +18,17 @@ _ap.add_argument('--force', choices=['soft', 'hard'], default=None,
                  help='强制进下载路径：soft=只软入口(失败不兜底)；hard=跳过软入口直接 DTR 复位')
 _args = _ap.parse_args()
 
-PORT = '/dev/cu.usbserial-BG03H6FY'
-BOOT = '/Users/liwmj/yoc_workspace/solutions/helloworld/generated/data/boot'
+from config import SERIAL_PORT as PORT
+
+# 路径均可通过环境变量覆盖（见 scripts/env.sh / .env）
+YOC_WORKSPACE = os.environ.get('YOC_WORKSPACE', os.path.expanduser('~/yoc_workspace'))
+SOLUTION = os.environ.get('SOLUTION', 'helloworld')
+BOOT = os.environ.get('BOOT_BIN') or os.path.join(
+    YOC_WORKSPACE, 'solutions', SOLUTION, 'generated', 'data', 'boot')
 if not os.path.isfile(BOOT):
-    BOOT = '/Users/liwmj/yoc_workspace/boards/phy6220_evb/bootimgs/boot'
-PRIM = '/Users/liwmj/yoc_workspace/solutions/helloworld/yoc_new.bin'
+    BOOT = os.path.join(YOC_WORKSPACE, 'boards', 'phy6220_evb', 'bootimgs', 'boot')
+PRIM = os.environ.get('PRIM_BIN') or os.path.join(
+    YOC_WORKSPACE, 'solutions', SOLUTION, 'yoc_new.bin')
 LISTEN = _args.listen
 FORCE = _args.force
 

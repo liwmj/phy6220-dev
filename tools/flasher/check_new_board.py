@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """检查新板子 FCDS 和 bomtb 状态（兼容不同接线方式）"""
+import os
 import sys
 import serial
 import time
 
-sys.path.insert(0, '/Users/liwmj/codes/国强标工程源码/phy6220-dev/tools/flasher')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from phy6220_flash import phyflasher
 
-PORT = '/dev/cu.usbserial-0001'
-
+from config import SERIAL_PORT as PORT
 # 方式1: 先手动发 reset 命令试试（芯片可能已经在下载模式）
 print("=== 尝试连接 %s ===" % PORT)
 print("")

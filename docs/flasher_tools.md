@@ -93,4 +93,5 @@ python3 reset_and_listen.py 30           # DTR 复位后监听 30 秒
 python3 recover.py check                 # 分区体检
 ```
 
-> 端口默认写死 `/dev/cu.usbserial-BG03H6FY`，换板需改脚本内 `PORT` 常量。
+> 串口统一由 `config.py` 读取 `SERIAL_PORT`（默认 `/dev/cu.usbserial-BG03H6FY`，波特率 `SERIAL_BAUD`=115200）。
+> 换板无需改代码：`SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py`，或在仓库根 `.env` 里写 `SERIAL_PORT=...`。

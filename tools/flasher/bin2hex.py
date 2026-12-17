@@ -45,9 +45,9 @@ def bin_to_hex(binfile, hexfile, base_addr):
 
 if __name__ == '__main__':
     binfile = sys.argv[1] if len(sys.argv) > 1 else \
-        '/Users/liwmj/codes/国强标工程源码/phy6222-toolchain/hello_world/test_boot_v4.bin'
+        'test_boot_v4.bin'
     hexfile = sys.argv[2] if len(sys.argv) > 2 else \
-        '/Users/liwmj/codes/国强标工程源码/phy6222-toolchain/hello_world/test_boot_v4.hex'
+        'test_boot_v4.hex'
     # Flash address 0x11009000 (PHY_FLASH_ADDR + 0x9000)
     base_addr = 0x11009000
     bin_to_hex(binfile, hexfile, base_addr)

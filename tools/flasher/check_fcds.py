@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """读取 FCDS 分区 (0x4000-0x4FFF) 内容，验证是否被擦除"""
+from config import SERIAL_PORT
 import serial, time
 
-ser = serial.Serial('/dev/cu.usbserial-BG03H6FY', 115200, timeout=1.0)
+ser = serial.Serial(SERIAL_PORT, 115200, timeout=1.0)
 
 # 进入下载模式
 ser.dtr = False; ser.rts = True; time.sleep(0.1); ser.rts = False; time.sleep(0.5)
