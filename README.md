@@ -79,14 +79,15 @@ SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 ## 多项目、多串口同时调试
 
 配置只有一个入口：`scripts/env.sh`，优先级 **环境变量 > 仓库根 `.env` > 默认值**。
-flasher 所有脚本统一从 `tools/flasher/config.py` 读取 `SERIAL_PORT`，所以覆盖方式全一致。
+flasher 所有脚本统一从 `tools/flasher/config.py` 读取串口：没设 `SERIAL_PORT` 且系统只有一个 USB 串口时自动使用它；检测到多个时会提示必须指定。
 
 **一块板、一个项目**（把端口写进项目默认值）：
 
 ```bash
 cd phy6220-dev
 cp .env.example .env
-# 编辑 .env：SERIAL_PORT=/dev/cu.usbserial-BG03H6FY
+# 只接一块板时可留空（自动检测唯一串口）；固定端口就取消注释并填写：
+# SERIAL_PORT=/dev/cu.usbserial-XXXX
 cd tools/flasher && python3 flash_new_prim.py
 ```
 
@@ -171,6 +172,7 @@ phy6220-dev/
 | [docs/architecture.md](docs/architecture.md) | 官方 vs 私有分层、配置体系、升级影响 |
 | [docs/flasher_tools.md](docs/flasher_tools.md) | 烧录脚本作用、软/硬入口、日志格式 |
 | [docs/production.md](docs/production.md) | 量产准备（FCDS/MAC/bomtb） |
+| [CHANGELOG.md](CHANGELOG.md) | 重要变更记录 |
 
 ## License
 

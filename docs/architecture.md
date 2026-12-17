@@ -22,7 +22,7 @@
 | `CSKY_TOOLCHAIN_DIR` | `$YOC_SDK_HOME/csky_toolchain` | 工具链位置（Linux 直接用，macOS 由 wrapper 转发） |
 | `YOC_WORKSPACE` | `~/yoc_workspace` | YoC SDK / board / solutions |
 | `YOC_VENV` | `~/yoc_venv` | Python + yoctools + SCons |
-| `SERIAL_PORT` | `/dev/cu.usbserial-BG03H6FY` | flasher 串口（`tools/flasher/config.py` 读取） |
+| `SERIAL_PORT` | 空（自动检测唯一 USB 串口） | flasher 串口（`tools/flasher/config.py` 读取） |
 | `SERIAL_BAUD` | `115200` | 串口波特率 |
 | `JOBS` | `1` | scons 并发数（-j1 防止 Colima SSH 崩溃） |
 

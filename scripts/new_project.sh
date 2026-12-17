@@ -20,6 +20,10 @@ fi
 mkdir -p "$YOC_WORKSPACE/solutions"
 cp -R "$PROJECT_DIR/templates/solution" "$DEST"
 
+# 链接官方 board 的链接脚本（相对路径 symlink，换机器/换 HOME 都可用）
+mkdir -p "$DEST/configs"
+ln -sfn "../../../boards/phy6220_evb/configs/gcc_csky.ld" "$DEST/configs/gcc_csky.ld"
+
 # 替换占位符 __PROJECT_NAME__
 python3 - "$DEST" "$NAME" <<'PY'
 import os, sys

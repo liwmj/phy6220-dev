@@ -49,7 +49,7 @@ say "========================================"
 say "  CSKY_TOOLCHAIN_DIR = $CSKY_TOOLCHAIN_DIR"
 say "  YOC_WORKSPACE      = $YOC_WORKSPACE"
 say "  YOC_VENV           = $YOC_VENV"
-say "  SERIAL_PORT        = $SERIAL_PORT"
+say "  SERIAL_PORT        = ${SERIAL_PORT:-（未设置，flasher 自动检测）}"
 say "  LOG                = $LOG"
 say ""
 
@@ -115,7 +115,9 @@ verify_or_fix "board CliRegion 补丁 (KEEP CliRegion)" \
 
 # ---------- 8. 只提示，不修复 ----------
 start_t
-if [ -e "$SERIAL_PORT" ]; then
+if [ -z "$SERIAL_PORT" ]; then
+  info "SERIAL_PORT 未设置（flasher 自动检测唯一串口；多板请显式指定）"
+elif [ -e "$SERIAL_PORT" ]; then
   pass "串口设备: $SERIAL_PORT"
 else
   info "串口不存在（未接板或端口号不同）: $SERIAL_PORT —— 改 .env 或 SERIAL_PORT=... 覆盖"

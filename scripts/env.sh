@@ -23,8 +23,8 @@ export CSKY_TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$YOC_SDK_HOME/csky_toolchain}"
 export YOC_WORKSPACE="${YOC_WORKSPACE:-$HOME/yoc_workspace}"
 export YOC_VENV="${YOC_VENV:-$HOME/yoc_venv}"
 
-# 串口 / 构建
-export SERIAL_PORT="${SERIAL_PORT:-/dev/cu.usbserial-BG03H6FY}"
+# 串口 / 构建（SERIAL_PORT 不设默认值：未指定时 flasher 自动检测唯一串口）
+export SERIAL_PORT="${SERIAL_PORT:-}"
 export SERIAL_BAUD="${SERIAL_BAUD:-115200}"
 export JOBS="${JOBS:-1}"
 

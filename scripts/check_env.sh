@@ -12,7 +12,7 @@ printf '  %-20s = %s\n' \
   CSKY_TOOLCHAIN_DIR "$CSKY_TOOLCHAIN_DIR" \
   YOC_WORKSPACE "$YOC_WORKSPACE" \
   YOC_VENV "$YOC_VENV" \
-  SERIAL_PORT "$SERIAL_PORT" \
+  SERIAL_PORT "${SERIAL_PORT:-（未设置，flasher 自动检测）}" \
   SERIAL_BAUD "$SERIAL_BAUD" \
   JOBS "$JOBS"
 echo
@@ -26,7 +26,9 @@ chk "Python venv" '[ -f "$YOC_VENV/bin/activate" ]'
 chk "YoC 工作区 solutions" '[ -d "$YOC_WORKSPACE/solutions" ]'
 chk "board UART 补丁(rvm_uart_drv_register)" 'grep -q rvm_uart_drv_register "$YOC_WORKSPACE/boards/phy6220_evb/src/uart/board_uart.c"'
 chk "board CliRegion 补丁" 'grep -q CliRegion "$YOC_WORKSPACE/boards/phy6220_evb/configs/gcc_csky.ld"'
-if [ -e "$SERIAL_PORT" ]; then echo "  [OK] 串口 $SERIAL_PORT"; ok=$((ok+1)); else echo "  [??] 串口不存在(未接板子?) $SERIAL_PORT"; fi
+if [ -z "$SERIAL_PORT" ]; then
+  echo "  [??] SERIAL_PORT 未设置（flasher 会自动检测唯一串口；多板请显式指定）"
+elif [ -e "$SERIAL_PORT" ]; then echo "  [OK] 串口 $SERIAL_PORT"; ok=$((ok+1)); else echo "  [??] 串口不存在(未接板子?) $SERIAL_PORT"; fi
 
 echo
 echo "结果：OK=$ok  BAD=$bad"

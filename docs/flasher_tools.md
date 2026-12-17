@@ -93,5 +93,5 @@ python3 reset_and_listen.py 30           # DTR 复位后监听 30 秒
 python3 recover.py check                 # 分区体检
 ```
 
-> 串口统一由 `config.py` 读取 `SERIAL_PORT`（默认 `/dev/cu.usbserial-BG03H6FY`，波特率 `SERIAL_BAUD`=115200）。
-> 换板无需改代码：`SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py`，或在仓库根 `.env` 里写 `SERIAL_PORT=...`。
+> 串口由 `config.py` 解析：`SERIAL_PORT` 环境变量优先；未设置时自动检测（macOS `/dev/cu.usbserial-*`、Linux `/dev/ttyUSB*`），仅一个设备才自动使用，多个会提示必须指定。波特率 `SERIAL_BAUD`=115200。
+> 换板无需改代码：`SERIAL_PORT=/dev/... python3 flash_new_prim.py`，或写进仓库根 `.env`。
