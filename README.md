@@ -95,6 +95,17 @@ cd ~/yoc_workspace/solutions/myapp && scons --board=phy6220_evb -j1
 
 见 [docs/production.md](docs/production.md)：FCDS 结构、MAC 字节序、写入/校验、bomtb、单板量产流程与自检清单。
 
+## 环境体检与自愈
+
+编译/烧录前跑一次，或换机器、升级 SDK 后跑：
+
+```bash
+bash scripts/doctor.sh              # 逐项检查：wrapper / 工具链可执行 / venv / yoctools patch / board 补丁 / Colima
+bash scripts/doctor.sh --dry-run    # 只报告不修复
+```
+
+自动修复范围：重建 `~/csky_wrapper`、重打 yoctools macOS patch、重装 Python 依赖、重新覆盖 `overlay/` board 补丁。工具链缺失与 Colima 未启动只给修复命令，不擅自下载/启动。
+
 ## 文档
 
 | 文档 | 内容 |

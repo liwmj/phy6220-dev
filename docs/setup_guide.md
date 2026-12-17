@@ -115,6 +115,7 @@ bash scripts/setup_env.sh
 
 ```bash
 bash scripts/check_env.sh          # 打印解析后的配置并逐项检查
+bash scripts/doctor.sh             # 体检并可自动修复（wrapper/patch/依赖）
 csky-abiv2-elf-gcc --version
 # csky-abiv2-elf-gcc (T-HEAD C-SKY Tools V3.10.29 ...) 6.3.0
 ```
@@ -850,6 +851,8 @@ phy6220-dev/
 │   ├── env.sh                            # ★唯一配置源（环境变量 > .env > 默认值）
 │   ├── setup_env.sh                      # 一键搭建环境
 │   ├── check_env.sh                      # 自检：打印配置 + 依赖检查
+│   ├── doctor.sh                         # 体检 + 自动修复（wrapper/patch/依赖）
+│   ├── gen_csky_wrapper.sh               # 生成 macOS 工具链 wrapper（被 setup/doctor 调用）
 │   ├── build_helloworld.sh               # scons -j1 编译
 │   ├── make_prim_from_elf.sh             # objcopy 出 yoc_new.bin
 │   ├── apply_yoc_patches.sh              # 覆盖官方 board 补丁（overlay/）

@@ -67,6 +67,8 @@ phy6220-dev/
 │   ├── env.sh                 # ★唯一配置源（环境变量 > .env > 默认值）
 │   ├── setup_env.sh           # 一键搭建官方环境 + 私有工具
 │   ├── check_env.sh           # 自检：打印配置 + 依赖检查
+│   ├── doctor.sh              # 体检 + 自动修复（wrapper/patch/依赖）
+│   ├── gen_csky_wrapper.sh    # 生成 macOS 工具链 wrapper（setup/doctor 共用）
 │   ├── apply_yoc_patches.sh   # overlay/ 覆盖官方 board 补丁（幂等）
 │   ├── new_project.sh         # 从 templates/ 生成新 solution
 │   └── patch_yoctools.py      # yoctools macOS 兼容性 patch
