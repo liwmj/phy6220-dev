@@ -22,7 +22,7 @@ elif [ -d "$HOME/csky_wrapper" ]; then export PATH="$HOME/csky_wrapper:$PATH";
 elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin:$PATH";
 fi
 
-[ -d "$SRC_DIR" ] || { echo "solution 不存在: $SRC_DIR（先跑 scripts/setup_env.sh）"; exit 1; }
+[ -d "$SRC_DIR" ] || { echo "solution 不存在: ${SRC_DIR}（先跑 scripts/setup_env.sh）"; exit 1; }
 
 : > "$LOG"
 cd "$SRC_DIR" || exit 1

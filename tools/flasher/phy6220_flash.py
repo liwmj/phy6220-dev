@@ -335,7 +335,7 @@ class phyflasher:
 				self.chip = 'PHY6230'
 				print('Chip PHY6230: OTP Version!')
 			else:
-				if read[11:15] != b'6222':
+				if read[11:15] not in (b'6222', b'6220'):
 					print('Wrong Version!')
 				self.chip = 'PHY6222'
 				self.flash_id = int(read[2:10], 16)

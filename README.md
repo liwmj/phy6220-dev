@@ -148,6 +148,34 @@ SERIAL_PORT=/dev/cu.usbserial-CCC python3 tools/flasher/flash_new_prim.py
 
 > 注意：同一个串口不要同时被两个进程占用；换板时只改变量、不要改代码。
 
+## Docker 与加速构建
+
+```bash
+bash docker/build.sh                                   # 构建镜像 phy6220-yoc
+bash docker/run.sh /dev/ttyUSB0                        # 交互式容器（含烧录串口）
+```
+
+**macOS 加速构建（推荐）**：一次容器启动内完成整包编译，避免每个 gcc/ar 调用都走 SSH wrapper：
+
+```bash
+bash docker/build_solution.sh            # 默认 helloworld
+bash docker/build_solution.sh myapp      # 指定 solution；产出 yoc_new.bin
+```
+
+工具链不打进镜像，脚本会把 `$CSKY_TOOLCHAIN_DIR` 挂到 `/opt/csky_toolchain`；官方工具链是 x86_64 Linux，
+`docker/build.sh` 优先用 buildx 构建 `linux/amd64` 镜像（`DOCKER_PLATFORM=` 可覆盖）。
+若本机未安装 buildx 插件，会回退经典构建器并提示——Apple Silicon 上得到 arm64 镜像，
+x86_64 工具链靠 colima 的 Rosetta 运行。
+
+## 质量保障
+
+```bash
+python3 -m unittest discover -s tests -v     # config/.env 优先级等纯逻辑测试
+bash -n scripts/*.sh                         # shell 语法
+```
+
+CI（`.github/workflows/ci.yml`）在每次 push/PR 跑：shell 语法、shellcheck（error 级）、`py_compile`、单元测试。
+
 ## 环境要求
 
 - **macOS（Apple Silicon）**：Homebrew + Colima + Rosetta 2（脚本自动配置 Colima，Homebrew 需自备）。

@@ -31,6 +31,11 @@
 - **flasher 自动读取仓库根 `.env`**：`tools/flasher/config.py` 启动时解析 `SERIAL_PORT` /
   `SERIAL_BAUD` 等项目配置，直接 `python3 flash_new_prim.py` 即可生效，无需先 `source env.sh`；
   已导出的环境变量优先级更高。
+- **CI 与最小测试**：`.github/workflows/ci.yml`（shell 语法、shellcheck、py_compile、单元测试）；
+  `tests/test_config.py` 覆盖环境变量 > `.env` > 默认值的优先级。
+- **容器内整包编译**：`docker/build_solution.sh` 一次容器启动完成 build + 打包，避免逐条 SSH wrapper；
+  容器内默认 `JOBS=4`。
+- `.dockerignore`：避免把 SDK/board/docs 等无关目录塞进构建上下文。
 
 ### Changed
 
@@ -40,6 +45,13 @@
 - **`build_helloworld.sh` → `build.sh`**：本质是通用编译入口（`build.sh [solution]`，默认 `helloworld`）。
 - **工具链位置**：由仓库内 `tools/csky_toolchain` 迁到 `~/yoc_sdk/csky_toolchain`；
   wrapper 全部改为环境变量驱动，不含任何用户绝对路径。
+- **flasher 遗留脚本统一实现**：`check_flash.py` / `check_fcds.py` 复用 `recover.py` 的进下载与判定，
+  `quick_check.py` 改为标准 DTR 复位时序，不再各写一套。
+- **安装链路不再静默失败**：`setup_env.sh` 校验 board / `sdk_chip_phy6220` / helloworld 是否真的装上；
+  `doctor.sh` 增加组件检查；`install_toolchain.sh` 默认启用官方包 SHA256 校验。
+- `docker/build.sh` 优先用 buildx 构建 `linux/amd64` 镜像；无 buildx 时回退经典构建器并提示
+  （Apple Silicon 上得到 arm64 镜像，x86_64 工具链依赖 Rosetta binfmt）。
+  `DOCKER_PLATFORM` 仅用于显式覆盖。
 - `scripts/env.sh` 在 macOS 只把 `~/csky_wrapper` 加进 PATH，Linux 直接用工具链 `bin/`。
 - README 增加「开箱即用」「能力入口」「多项目、多串口同时调试」「自动化边界」等章节。
 
@@ -51,6 +63,13 @@
 - **新建工程缺 `configs/gcc_csky.ld` 导致链接失败**：`new_project.sh` 自动创建指向官方 board
   链接脚本的相对 symlink（换机器/换 HOME 均可用）。
 - **`recover.py` 的 bomtb 路径忽略 `YOC_WORKSPACE`**：改为从环境变量解析。
+- **`check_flash.py` 会误报**：旧的复位序列进不了下载，且 boot 期望值写死 `0x1FFF2080`（官方为 `0x1FFF2084`）；
+  已改为复用 `recover.py` 的 `_is_sram_vector()` 判定。
+- **`quick_check.py` 复位时序错误**：RST 一直被拉低；改为 120ms DTR 脉冲后监听。
+- **PHY6220 被误报 `Wrong Version!`**：ROM 版本串校验只认 `6222`，已兼容 `6220`。
+- **bash 3.2 下 `$VAR（全角括号` 输出乱码/变量丢失**：macOS 自带 bash 3.2 在 UTF-8 locale
+  下会把全角字符首字节吞进变量名（如 `$SOLUTION（` 被解析为未定义变量 `SOLUTION\xef`）。
+  全仓改为 `${VAR}（`，涉及 `build_solution.sh`、`build.sh`、`install_toolchain.sh`、`doctor.sh`。
 - 仓库内不再残留写死的本地绝对路径（`/Users/...`）与本地串口设备号。
 
 ### Verified
@@ -62,3 +81,7 @@
   无 `.env` 且多串口 → 拒绝并列出候选；模拟单串口 → 自动使用。
 - 实机 `recover.py check`（未导出环境变量，仅靠 `.env`）：正确连上 `BG03H6FY`，
   `Chip Reset Ok`，bomtb / boot / FCDS 分区检查全部正常。
+- 容器链路实测（Apple Silicon + colima/Rosetta）：`buildx` 构建 `linux/amd64` 镜像（440 MB）；
+  容器内 `uname -m` 为 `x86_64`、`csky-elfabiv2-gcc 6.3.0` 可执行；
+  `docker/build_solution.sh demo_docker` 一次启动完成编译 + objcopy，产出 78,928 字节
+  `yoc_new.bin`（md5 `28ab5c896552b237671f706eb0b2053e`），退出码 0。

@@ -13,8 +13,11 @@ ls ~/yoc_sdk/csky_toolchain/bin/csky-elfabiv2-gcc
 ## 2. 构建镜像
 
 ```bash
-docker build -t phy6220-yoc -f docker/Dockerfile .
+bash docker/build.sh          # 优先用 buildx 构建 linux/amd64 镜像
 ```
+
+若本机没有 buildx 插件，脚本会回退经典构建器并提示（Apple Silicon 上得到 arm64 镜像，
+x86_64 工具链靠 Rosetta 运行）。`DOCKER_PLATFORM=` / `IMAGE=` 可覆盖默认值。
 
 ## 3. 运行
 
@@ -31,6 +34,13 @@ docker run --rm -it \
 
 ```bash
 bash docker/run.sh /dev/ttyUSB0
+```
+
+一次性完成「编译 + 打包」（容器内默认 `JOBS=4`，比逐条 SSH wrapper 快）：
+
+```bash
+bash docker/build_solution.sh            # 默认 helloworld
+bash docker/build_solution.sh myapp      # 产出 yoc_new.bin
 ```
 
 容器内：

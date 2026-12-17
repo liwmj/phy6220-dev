@@ -22,15 +22,15 @@
 | `flash_new_prim.py` | **主烧录脚本**：进下载 → 握手 → 烧 `boot@0x9000` + `prim@0x11000` → 回 APP → 监听确认；支持 `--force` |
 | `write_boot.py` | 只烧 boot 扇区（0x9000），不碰 bomtb（裸机 hello_world 用） |
 | `recover.py` | 断电/误擦恢复：`check` / `bomtb` / `boot` / `all` / `erase` |
-| `check_flash.py` | 读 bomtb/FCDS/boot 关键地址做完整性检查 |
+| `check_flash.py` | 复用 `recover.connect/check_flash` 读 bomtb/boot/FCDS 做完整性检查（与 `recover.py check` 同一实现） |
 | `check_new_board.py` | 新板首检：尝试多种复位方式进下载，打印 FCDS 非空字节数、bomtb 校验 |
 | `write_fcds.py` | **量产**：写 MAC + freqoff 到 FCDS（4KB） |
-| `check_fcds.py` | 直接 rdreg 读取 FCDS 前 512 字节，判断是否为空/有数据 |
+| `check_fcds.py` | 复用 `recover.connect` 读 FCDS 前 64 个 word，打印非 0xFF 字数判断是否已校准 |
 | `fcds_guard.py` | 擦除保护：任何擦除若与 FCDS(0x4000-0x4FFF) 重叠则拒绝（被各烧录脚本 import） |
 | `fcds_transfer.py` | FCDS 跨板 `backup` / `restore`（仅调试，量产请用 write_fcds 或原厂工具） |
 | `reset_and_listen.py` | DTR 脉冲复位 + 监听 N 秒（无需手动拔 3.3V） |
 | `uart_listen.py` | 交互式串口终端（可发键） |
-| `quick_check.py` | 快速读一段串口输出 |
+| `quick_check.py` | 复位到 APP 并监听一段串口输出（默认 3s），确认固件在跑 |
 | `bin2hex.py` | bin→hex 转换 |
 | `archive/` | bring-up 期一次性诊断脚本（flash_official*、monitor_*、analyze_*、dump_*、test_* 等），**不参与日常流程**，仅留档 |
 

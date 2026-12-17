@@ -1,0 +1,12 @@
+# Docker 构建上下文瘦身：镜像本身不含仓库代码，这些目录无需上传
+.git
+.env
+sdk
+board
+docs
+firmware
+tools/flasher/archive
+docker/*.md
+**/__pycache__
+*.log
+tests

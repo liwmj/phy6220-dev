@@ -64,16 +64,29 @@ fi
 if [ ! -d "$YOC_WORKSPACE/components" ]; then
   mkdir -p "$YOC_WORKSPACE"
   cd "$YOC_WORKSPACE"
-  yoc init
-  yoc install chip_phy6220        || yoc install sdk_chip_phy6220 || true
-  yoc install phy6220_evb         || yoc install board_phy6220_evb || true
-  yoc install helloworld          || true
+  yoc init || { echo "✗ yoc init 失败（检查网络 / git 配置）"; exit 1; }
+  yoc install sdk_chip_phy6220   || yoc install chip_phy6220        || true
+  yoc install phy6220_evb        || yoc install board_phy6220_evb   || true
+  yoc install helloworld         || true
 else
   echo "✓ YoC 工作区已存在: $YOC_WORKSPACE"
 fi
 
+# 校验安装结果：缺组件直接失败，避免“半装工作区”被当成成功
+missing=0
+for d in \
+  "$YOC_WORKSPACE/components/sdk_chip_phy6220" \
+  "$YOC_WORKSPACE/boards/phy6220_evb" \
+  "$YOC_WORKSPACE/solutions/helloworld"; do
+  [ -d "$d" ] || { echo "✗ 缺少: $d"; missing=1; }
+done
+if [ "$missing" -ne 0 ]; then
+  echo "  yoc install 可能因网络/镜像失败；修复后重跑 bash scripts/setup_env.sh"
+  exit 1
+fi
+
 # ---------- 5. 应用官方 board 补丁 ----------
-bash "$SCRIPT_DIR/apply_yoc_patches.sh" || true
+bash "$SCRIPT_DIR/apply_yoc_patches.sh"
 
 echo ""
 echo "========================================"

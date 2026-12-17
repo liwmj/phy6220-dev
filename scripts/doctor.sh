@@ -36,9 +36,9 @@ verify_or_fix() {
   say "  [FIX] $desc -> $*"
   { echo "---- $desc : $* ----"; "$@"; } >> "$LOG" 2>&1
   if eval "$test_cmd" >/dev/null 2>&1; then
-    say "  [OK] $desc（已自动修复） ($(el)s)"; fixed=$((fixed+1))
+    say "  [OK] ${desc}（已自动修复） ($(el)s)"; fixed=$((fixed+1))
   else
-    say "  [!!] $desc（修复失败，见 $LOG） ($(el)s)"; bad=$((bad+1))
+    say "  [!!] ${desc}（修复失败，见 ${LOG}） ($(el)s)"; bad=$((bad+1))
   fi
 }
 
@@ -103,6 +103,9 @@ verify_or_fix "yoctools macOS patch" 'patch_ok' \
 # ---------- 6. YoC 工作区 ----------
 verify_or_fix "YoC 工作区: $YOC_WORKSPACE/solutions" \
   '[ -d "$YOC_WORKSPACE/solutions" ]' \
+  bash "$SCRIPT_DIR/setup_env.sh"
+verify_or_fix "YoC 组件: board + sdk_chip" \
+  '[ -d "$YOC_WORKSPACE/boards/phy6220_evb" ] && [ -d "$YOC_WORKSPACE/components/sdk_chip_phy6220" ]' \
   bash "$SCRIPT_DIR/setup_env.sh"
 
 # ---------- 7. 官方 board 补丁 ----------

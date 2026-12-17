@@ -3,13 +3,15 @@
 # 被 setup_env.sh / doctor.sh 调用，一般不直接使用
 # 可用环境变量覆盖：
 #   CSKY_TOOLCHAIN_URL     安装包地址（支持 https / file://）
-#   CSKY_TOOLCHAIN_SHA256  期望的 SHA256（可选，给了就强校验）
+#   CSKY_TOOLCHAIN_SHA256  期望的 SHA256（默认已内置官方包值；显式设为空字符串可关闭校验）
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/env.sh"
 
 URL="${CSKY_TOOLCHAIN_URL:-https://occ-oss-prod.oss-cn-hangzhou.aliyuncs.com/resource/1356021/1619529111421/csky-elfabiv2-tools-x86_64-minilibc-20210423.tar.gz}"
+DEFAULT_SHA256="8b9a353c157e4d44001a21974254a21cc0f3c7ea2bf3c894f18a905509a7048f"
+SHA256="${CSKY_TOOLCHAIN_SHA256-$DEFAULT_SHA256}"   # 未设置用默认；显式置空则跳过校验
 MIN_BYTES=$((10 * 1024 * 1024))   # 小于 10MB 视为非完整包（防代理返回 HTML）
 RETRIES=3
 
@@ -42,15 +44,19 @@ verify_pkg() {
     echo "⚠ 包内容不符（找不到 bin/csky-*-gcc），不是有效的工具链包"
     return 1
   fi
-  if [ -n "${CSKY_TOOLCHAIN_SHA256:-}" ]; then
+  if [ -n "${SHA256:-}" ]; then
     local actual
     actual=$( { shasum -a 256 "$f" 2>/dev/null || sha256sum "$f"; } | awk '{print $1}')
-    if [ "$actual" != "$CSKY_TOOLCHAIN_SHA256" ]; then
-      echo "⚠ SHA256 不匹配: 期望 $CSKY_TOOLCHAIN_SHA256 实际 $actual"
+    if [ "$actual" != "$SHA256" ]; then
+      echo "⚠ SHA256 不匹配: 期望 $SHA256 实际 $actual"
       return 1
     fi
   fi
-  echo "✓ 安装包校验通过（$((sz / 1024 / 1024)) MB）"
+  if [ -n "${SHA256:-}" ]; then
+    echo "✓ 安装包校验通过（$((sz / 1024 / 1024)) MB，SHA256 OK）"
+  else
+    echo "✓ 安装包校验通过（$((sz / 1024 / 1024)) MB，未校验 SHA256）"
+  fi
   return 0
 }
 
@@ -97,5 +103,5 @@ mkdir -p "$CSKY_TOOLCHAIN_DIR"
 chmod +x "$CSKY_TOOLCHAIN_DIR"/bin/* 2>/dev/null || true
 
 has_tc || { echo "✗ 安装后仍未找到 bin/csky-elfabiv2-gcc，请检查包结构"; exit 1; }
-echo "✓ 工具链安装完成: $CSKY_TOOLCHAIN_DIR（$(du -sh "$CSKY_TOOLCHAIN_DIR" 2>/dev/null | cut -f1)）"
+echo "✓ 工具链安装完成: ${CSKY_TOOLCHAIN_DIR}（$(du -sh "$CSKY_TOOLCHAIN_DIR" 2>/dev/null | cut -f1)）"
 echo "  提示：macOS 还需生成 wrapper（scripts/gen_csky_wrapper.sh），doctor.sh 会自动处理。"
