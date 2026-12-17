@@ -70,6 +70,8 @@ colima ssh-config > ~/.colima/colima_ssh_config
 
 默认安装位置：`~/yoc_sdk/csky_toolchain/bin/`（与 `~/yoc_sdk` 下其他官方资产放一起，不放在仓库内；可用 `CSKY_TOOLCHAIN_DIR` 覆盖）
 
+> 缺失时 `scripts/setup_env.sh` / `scripts/doctor.sh` 会**自动下载官方包**（约 80 MB）并解压；可用 `CSKY_TOOLCHAIN_URL` 指向镜像或本地文件。
+
 ```
 ~/yoc_sdk/csky_toolchain/bin/
 ├── csky-abiv2-elf-gcc         # C 编译器 (v6.3.0)，SCons 用这个名字
@@ -238,7 +240,7 @@ scons --board=phy6220_evb -j1
 csky-abiv2-elf-objcopy -O binary yoc.elf yoc_new.bin
 ```
 
-> 封装脚本：`scripts/build_helloworld.sh`（编译）+ `scripts/make_prim_from_elf.sh`（objcopy 出 `yoc_new.bin` 并打印头部/校验 UART 注册）。
+> 封装脚本：`scripts/build.sh`（编译任意 solution）+ `scripts/make_prim_from_elf.sh`（objcopy 出 `yoc_new.bin` 并打印头部/校验 UART 注册）。
 >
 > **macOS 打包限制**：官方 `aft_build.sh` 依赖 `configs/product`（x86_64 Linux ELF）且 `ls *.elf` 会误匹配遗留 `test_*.elf`，在 macOS 上无法直接跑；因此本工程烧录不走 `product` 打包，而是 `boot` + `prim(yoc_new.bin)` 分两块直接烧。
 
@@ -853,7 +855,8 @@ phy6220-dev/
 │   ├── check_env.sh                      # 自检：打印配置 + 依赖检查
 │   ├── doctor.sh                         # 体检 + 自动修复（wrapper/patch/依赖）
 │   ├── gen_csky_wrapper.sh               # 生成 macOS 工具链 wrapper（被 setup/doctor 调用）
-│   ├── build_helloworld.sh               # scons -j1 编译
+│   ├── install_toolchain.sh              # 缺失时自动下载官方工具链（被 setup/doctor 调用）
+│   ├── build.sh                          # scons -j1 编译（默认 helloworld）
 │   ├── make_prim_from_elf.sh             # objcopy 出 yoc_new.bin
 │   ├── apply_yoc_patches.sh              # 覆盖官方 board 补丁（overlay/）
 │   ├── new_project.sh                    # 从 templates/ 新建 solution

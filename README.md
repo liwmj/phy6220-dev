@@ -1,18 +1,102 @@
 # PHY6220 YoC Devkit
 
 一套面向 **PHY6220（C-SKY CK802 BLE SoC）** 的 macOS / Linux 开发、构建、烧录与量产工具箱。
-仓库只包含**自研工具与文档**；官方 YoC SDK、板级包、C-SKY 工具链通过脚本安装，不随仓库分发。
+仓库只包含**自研工具与文档**；官方 YoC SDK、板级包、C-SKY 工具链由脚本自动安装，不随仓库分发。
 
 ## 特性
 
-- **一键环境**：`scripts/setup_env.sh`（macOS 走 Colima+Rosetta，Linux 用原生工具链）+ `scripts/apply_yoc_patches.sh`（给官方 board 打最小补丁）。
-- **一键构建**：`scripts/build_helloworld.sh` / `scripts/make_prim_from_elf.sh` 生成可烧 `yoc_new.bin`。
+- **一条命令起步**：`scripts/doctor.sh` 体检 + 自动安装/修复（工具链、wrapper、Python 依赖、YoC 工作区、board 补丁）。
+- **一键构建**：`scripts/build.sh` / `scripts/make_prim_from_elf.sh` 生成可烧 `yoc_new.bin`。
 - **全自动烧录**：`tools/flasher/flash_new_prim.py`
   - 软入口：APP 内 `AT+REBOOT` + `TM` 高，**不接 DTR 也能烧**；
   - 硬兜底：DTR 脉冲复位；
   - 支持 `--force soft|hard`，全程带耗时/状态日志。
 - **量产工具**：FCDS/MAC 写入（`write_fcds.py`）、擦除保护（`fcds_guard.py`）、分区检查与恢复（`check_flash.py` / `recover.py`）。
 - **新建工程脚手架**：`scripts/new_project.sh <name>`。
+
+## 开箱即用
+
+新用户的第一条命令就是它——缺什么补什么（缺工具链会自动下载官方包，约 80 MB）：
+
+```bash
+git clone https://github.com/liwmj/phy6220-dev.git
+cd phy6220-dev
+
+bash scripts/doctor.sh          # 体检 + 自动安装/修复；每个检查项打印结果与耗时
+```
+
+然后即可编译、烧录：
+
+```bash
+cp .env.example .env            # 可选：改串口等项目默认值（.env 不入库）
+bash scripts/build.sh           # 默认编译 helloworld；也可 build.sh myapp
+bash scripts/make_prim_from_elf.sh
+cd tools/flasher
+SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
+```
+
+> `doctor.sh` 默认把完整日志写到 `/tmp/doctor.log`（`DOCTOR_LOG=...` 可改）。
+
+### 自动化边界（哪些真的会自动装）
+
+| 依赖 | 处理方式 |
+|---|---|
+| C-SKY 工具链 | **自动下载官方包并解压**到 `~/yoc_sdk/csky_toolchain`（可用 `CSKY_TOOLCHAIN_URL` 换镜像） |
+| macOS Colima + Python 3.11 | `setup_env.sh` 用 Homebrew 安装并启动 Colima；**前提是已装 Homebrew** |
+| Python venv + yoctools + SCons | 自动创建并安装、打 macOS 兼容 patch |
+| YoC SDK / board / solutions | 自动 `yoc init` + `yoc install` |
+| 官方 board 补丁（UART/CliRegion） | 自动用 `overlay/` 覆盖（幂等） |
+| 工具链 wrapper（macOS） | 自动生成到 `~/csky_wrapper` |
+| Colima 未启动 | 只给启动命令（不做耗时/重操作） |
+| 原生 Windows | **未验证**；请用 WSL2（等同 Linux x86_64）或 `docker/` |
+
+## 能力入口
+
+日常只需要这些入口；`env.sh` / `config.py` / `apply_yoc_patches.sh` / `patch_yoctools.py` / `gen_csky_wrapper.sh` / `install_toolchain.sh` 等属于内部实现，由入口自动调用，不用手动执行。
+
+| 场景 | 入口 | 说明 |
+|---|---|---|
+| 环境体检/自愈 | `bash scripts/doctor.sh [--dry-run]` | 检查并自动修复；`--dry-run` 只看不改 |
+| 全量安装/重装 | `bash scripts/setup_env.sh` | Colima、Python 依赖、工具链、YoC 工作区、补丁 |
+| 只读检查 | `bash scripts/check_env.sh` | 打印最终生效配置 + 依赖项 |
+| 新建工程 | `bash scripts/new_project.sh <name>` | 从 `templates/` 生成 `~/yoc_workspace/solutions/<name>` |
+| 编译 | `bash scripts/build.sh [solution]` | 默认 `helloworld`，产物 `yoc.elf` |
+| 打包固件 | `bash scripts/make_prim_from_elf.sh` | `yoc.elf` → `yoc_new.bin` |
+| 烧录 | `cd tools/flasher && python3 flash_new_prim.py [监听秒数] [--force soft\|hard]` | boot + prim + 回 APP |
+| 进下载诊断 | `python3 enter_download.py [--force soft\|hard] [--test-fallback]` | 单独验证软/硬入口 |
+| 只烧 boot | `python3 write_boot.py [bin]` | 只擦写 `0x9000` 扇区 |
+| 分区检查 | `python3 check_flash.py` | boot/prim/bomtb/FCDS 概况 |
+| 断电恢复 | `python3 recover.py check\|boot\|bomtb\|all\|erase` | 分区体检与修复 |
+| 串口终端 | `python3 uart_listen.py [baud]` | 交互式查看输出 |
+| 复位监听 | `python3 reset_and_listen.py [秒数]` | DTR 复位后监听 |
+| 写 MAC/FCDS | `python3 write_fcds.py <MAC>` | 量产写入（加 `--yes` 跳过确认） |
+| 校验 FCDS | `python3 check_fcds.py` | 读回比对 |
+| 新板首检 | `python3 check_new_board.py` | 进下载 + FCDS/bomtb 现状 |
+| FCDS 迁移 | `python3 fcds_transfer.py backup\|restore <file>` | 跨板备份/恢复校准 |
+| Docker 构建 | `bash docker/build.sh` | 构建 `phy6220-yoc` 镜像 |
+| Docker 运行 | `bash docker/run.sh [串口设备]` | 挂载仓库/工作区/工具链，透传 `SERIAL_PORT` |
+
+## 多项目、多板同时调试
+
+- `.env` 是**每个仓库克隆一份**（已 gitignore），代表"这个项目的默认串口/路径"。
+- 同一时刻调试多块板：不用改 `.env`，按命令覆盖即可（优先级：环境变量 > `.env` > 默认值）：
+
+```bash
+# 终端 A：板 A
+SERIAL_PORT=/dev/cu.usbserial-AAA python3 flash_new_prim.py
+# 终端 B：板 B
+SERIAL_PORT=/dev/cu.usbserial-BBB python3 flash_new_prim.py
+```
+
+- 多个项目共用同一个 `~/yoc_workspace` 没问题：solution 按名字区分，`build.sh <name>` 指定即可。
+- 想给某个项目固定一块板：在该项目的 `.env` 里写死 `SERIAL_PORT`。
+
+## 环境要求
+
+- **macOS（Apple Silicon）**：Homebrew + Colima + Rosetta 2（脚本自动配置 Colima，Homebrew 需自备）。
+- **Linux x86_64**：Python 3.11 + C-SKY 工具链（脚本自动下载；或使用 `docker/`）。
+- **Windows**：建议 WSL2 或 Docker（原生未验证）。
+- USB-TTL 接线：`DTR→RST`，`RTS→TM`（TM 内部弱下拉，悬空跑 APP）。
 
 ## 目录结构
 
@@ -28,59 +112,7 @@ phy6220-dev/
 └── NOTICE            # 第三方来源说明
 ```
 
-> **本仓库不包含**：官方 C-SKY 工具链（默认 `~/yoc_sdk/csky_toolchain`）、`~/csky_wrapper`（setup 生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。官方部分通过 `setup_env.sh` / `apply_yoc_patches.sh` 安装到 `~/yoc_workspace` 等位置。
-
-## 环境要求
-
-- **macOS（Apple Silicon）**：Colima + Rosetta 2 运行 x86_64 Linux 工具链（脚本会配置）。
-- **Linux x86_64**：可直接用 C-SKY 工具链（或使用 `docker/`）。
-- Python 3.11、`yoctools==2.1.11`、`SCons==3.1.2`（setup 自动安装）。
-- USB-TTL 接线：`DTR→RST`，`RTS→TM`（TM 内部弱下拉，悬空跑 APP）。
-
-## 快速开始
-
-```bash
-git clone https://github.com/liwmj/phy6220-dev.git
-cd phy6220-dev
-
-# 0) 个性化配置（可选）：复制 .env 改串口/路径；不复制则用默认值
-cp .env.example .env
-
-# 1) 搭建官方环境（安装 SDK / 工具链包装 / Python 依赖）
-bash scripts/setup_env.sh
-bash scripts/check_env.sh                # 自检：打印解析后的配置 + 依赖检查
-
-# 2) 给官方 board 打补丁（UART 注册 + CliRegion）
-bash scripts/apply_yoc_patches.sh
-
-# 3) 构建示例固件
-bash scripts/build_helloworld.sh          # scons --board=phy6220_evb -j1 -> yoc.elf
-bash scripts/make_prim_from_elf.sh        # objcopy -> yoc_new.bin
-
-# 4) 烧录（自动进/出下载模式；串口可用 SERIAL_PORT 覆盖）
-cd tools/flasher
-SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
-```
-
-> 所有路径/串口只有一个来源：`scripts/env.sh`。优先级 **已导出环境变量 > 仓库根 `.env` > 默认值**。
-> 变量清单见 `.env.example`：`YOC_SDK_HOME`、`CSKY_TOOLCHAIN_DIR`、`YOC_WORKSPACE`、`YOC_VENV`、`SERIAL_PORT`、`SERIAL_BAUD`、`JOBS`。
-
-### Docker（可选，Linux 可复现）
-
-```bash
-docker build -t phy6220-yoc -f docker/Dockerfile .
-docker run --rm -it -v "$PWD":/work -v "$HOME/yoc_workspace":/yoc_workspace \
-  --device=/dev/ttyUSB0 phy6220-yoc
-```
-工具链体积/授权原因不打进镜像，需挂载或 COPY 到 `/opt/csky_toolchain`（见 `docker/README.md`）。
-
-## 新建工程
-
-```bash
-bash scripts/new_project.sh myapp
-# 生成 ~/yoc_workspace/solutions/myapp，然后：
-cd ~/yoc_workspace/solutions/myapp && scons --board=phy6220_evb -j1
-```
+> **本仓库不包含**：官方 C-SKY 工具链（安装到 `~/yoc_sdk/csky_toolchain`）、`~/csky_wrapper`（自动生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。
 
 ## 烧录机制（简要）
 
@@ -95,23 +127,12 @@ cd ~/yoc_workspace/solutions/myapp && scons --board=phy6220_evb -j1
 
 见 [docs/production.md](docs/production.md)：FCDS 结构、MAC 字节序、写入/校验、bomtb、单板量产流程与自检清单。
 
-## 环境体检与自愈
-
-编译/烧录前跑一次，或换机器、升级 SDK 后跑：
-
-```bash
-bash scripts/doctor.sh              # 逐项检查：wrapper / 工具链可执行 / venv / yoctools patch / board 补丁 / Colima
-bash scripts/doctor.sh --dry-run    # 只报告不修复
-```
-
-自动修复范围：重建 `~/csky_wrapper`、重打 yoctools macOS patch、重装 Python 依赖、重新覆盖 `overlay/` board 补丁。工具链缺失与 Colima 未启动只给修复命令，不擅自下载/启动。
-
 ## 文档
 
 | 文档 | 内容 |
 |---|---|
 | [docs/setup_guide.md](docs/setup_guide.md) | 环境、编译、烧录、建工程、已知问题 |
-| [docs/architecture.md](docs/architecture.md) | 官方 vs 私有分离、升级影响 |
+| [docs/architecture.md](docs/architecture.md) | 官方 vs 私有分层、配置体系、升级影响 |
 | [docs/flasher_tools.md](docs/flasher_tools.md) | 烧录脚本作用、软/硬入口、日志格式 |
 | [docs/production.md](docs/production.md) | 量产准备（FCDS/MAC/bomtb） |
 

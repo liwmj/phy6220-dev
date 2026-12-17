@@ -18,7 +18,7 @@ elif [ -d "$HOME/csky_wrapper" ]; then export PATH="$HOME/csky_wrapper:$PATH";
 elif [ -d "${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin" ]; then export PATH="${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}/bin:$PATH";
 fi
 
-[ -f "$SRC_DIR/yoc.elf" ] || { echo "缺少 $SRC_DIR/yoc.elf（先跑 build_helloworld.sh）"; exit 1; }
+[ -f "$SRC_DIR/yoc.elf" ] || { echo "缺少 $SRC_DIR/yoc.elf（先跑 build.sh）"; exit 1; }
 : > "$LOG"
 cd "$SRC_DIR" || exit 1
 {

@@ -69,6 +69,7 @@ phy6220-dev/
 │   ├── check_env.sh           # 自检：打印配置 + 依赖检查
 │   ├── doctor.sh              # 体检 + 自动修复（wrapper/patch/依赖）
 │   ├── gen_csky_wrapper.sh    # 生成 macOS 工具链 wrapper（setup/doctor 共用）
+│   ├── install_toolchain.sh   # 缺失时自动下载官方工具链（setup/doctor 共用）
 │   ├── apply_yoc_patches.sh   # overlay/ 覆盖官方 board 补丁（幂等）
 │   ├── new_project.sh         # 从 templates/ 生成新 solution
 │   └── patch_yoctools.py      # yoctools macOS 兼容性 patch
@@ -159,7 +160,7 @@ bash scripts/setup_env.sh
 ### 编译业务固件（YoC / helloworld）
 
 ```bash
-bash phy6220-dev/scripts/build_helloworld.sh        # 内部：source venv + scons --board=phy6220_evb -j1
+bash phy6220-dev/scripts/build.sh                   # 内部：source venv + scons --board=phy6220_evb -j1
 bash phy6220-dev/scripts/make_prim_from_elf.sh      # 内部：objcopy yoc.elf -> yoc_new.bin
 ```
 

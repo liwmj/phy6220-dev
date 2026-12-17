@@ -38,7 +38,7 @@ bash docker/run.sh /dev/ttyUSB0
 ```bash
 bash scripts/setup_env.sh          # 建工作区 + 打补丁（会自动检测到 /opt/csky_toolchain）
 bash scripts/check_env.sh          # 自检
-bash scripts/build_helloworld.sh
+bash scripts/build.sh
 bash scripts/make_prim_from_elf.sh
 cd tools/flasher && python3 flash_new_prim.py
 ```

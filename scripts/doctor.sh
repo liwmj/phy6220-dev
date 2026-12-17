@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# 环境体检 + 自动修复：wrapper / yoctools patch / board 补丁 / Python 依赖
+# 环境体检 + 自动修复：工具链 / wrapper / yoctools patch / board 补丁 / Python 依赖
 # 用法: bash scripts/doctor.sh [--dry-run]
 #   --dry-run  只报告问题，不执行修复
+# 日志: 默认 /tmp/doctor.log（可用 DOCTOR_LOG 覆盖）；每个检查项打印结果与耗时
 set +e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
@@ -9,49 +10,54 @@ source "$SCRIPT_DIR/env.sh"
 
 DRY=0
 [ "$1" = "--dry-run" ] && DRY=1
-LOG="${DOCTOR_LOG:-/tmp/doctor_fix.log}"
+LOG="${DOCTOR_LOG:-/tmp/doctor.log}"
 OS="$(uname -s)"
+: > "$LOG"
 
 ok=0; fixed=0; bad=0
-pass() { echo "  [OK] $1"; ok=$((ok+1)); }
-info() { echo "  [--] $1"; }
-fail() { echo "  [!!] $1"; bad=$((bad+1)); }
+_start=0
+_now() { perl -MTime::HiRes=time -e 'printf "%.2f", time' 2>/dev/null || date +%s; }
+start_t() { _start="$(_now)"; }
+el() { awk -v a="$_start" -v b="$(_now)" 'BEGIN{printf "%.2f", b-a}'; }
+say() { echo "$*"; echo "$*" >> "$LOG"; }
+pass() { say "  [OK] $1 ($(el)s)"; ok=$((ok+1)); }
+info() { say "  [--] $1 ($(el)s)"; }
+fail() { say "  [!!] $1 ($(el)s)"; bad=$((bad+1)); }
 
 # 通过 $2 判断；不通过则执行 $3... 修复，并复验
 verify_or_fix() {
   local desc="$1" test_cmd="$2"; shift 2
+  start_t
   if eval "$test_cmd" >/dev/null 2>&1; then pass "$desc"; return; fi
   if [ "$DRY" = 1 ]; then
-    echo "  [FIX?] $desc  ->  $*"
+    say "  [FIX?] $desc ($(el)s)  ->  $*"
     fixed=$((fixed+1)); return
   fi
-  echo "  [FIX] $desc"
-  echo "---- $desc : $* ----" >> "$LOG"
-  "$@" >> "$LOG" 2>&1
+  say "  [FIX] $desc -> $*"
+  { echo "---- $desc : $* ----"; "$@"; } >> "$LOG" 2>&1
   if eval "$test_cmd" >/dev/null 2>&1; then
-    echo "  [OK] $desc（已自动修复）"; fixed=$((fixed+1))
+    say "  [OK] $desc（已自动修复） ($(el)s)"; fixed=$((fixed+1))
   else
-    echo "  [!!] $desc（修复失败，见 $LOG）"; bad=$((bad+1))
+    say "  [!!] $desc（修复失败，见 $LOG） ($(el)s)"; bad=$((bad+1))
   fi
 }
 
-echo "========================================"
-echo "  PHY6220 环境体检 ($OS)  配置源: scripts/env.sh"
-echo "========================================"
-printf '  %-20s = %s\n' \
-  CSKY_TOOLCHAIN_DIR "$CSKY_TOOLCHAIN_DIR" \
-  YOC_WORKSPACE "$YOC_WORKSPACE" \
-  YOC_VENV "$YOC_VENV" \
-  SERIAL_PORT "$SERIAL_PORT"
-echo
+SCRIPT_T0="$(_now)"
+say "========================================"
+say "  PHY6220 环境体检 ($OS)  配置源: scripts/env.sh"
+say "========================================"
+say "  CSKY_TOOLCHAIN_DIR = $CSKY_TOOLCHAIN_DIR"
+say "  YOC_WORKSPACE      = $YOC_WORKSPACE"
+say "  YOC_VENV           = $YOC_VENV"
+say "  SERIAL_PORT        = $SERIAL_PORT"
+say "  LOG                = $LOG"
+say ""
 
-# ---------- 1. 工具链本体（无法自动修复，需要官方包） ----------
-if [ -x "$CSKY_TOOLCHAIN_DIR/bin/csky-abiv2-elf-gcc" ] || [ -x "$CSKY_TOOLCHAIN_DIR/bin/csky-elfabiv2-gcc" ]; then
-  pass "工具链存在: $CSKY_TOOLCHAIN_DIR"
-else
-  fail "工具链缺失: $CSKY_TOOLCHAIN_DIR
-       请下载官方 csky-elfabiv2 包并解压到该目录，或设置 CSKY_TOOLCHAIN_DIR"
-fi
+has_tc() { [ -x "$CSKY_TOOLCHAIN_DIR/bin/csky-elfabiv2-gcc" ] || [ -x "$CSKY_TOOLCHAIN_DIR/bin/csky-abiv2-elf-gcc" ]; }
+
+# ---------- 1. 工具链本体（缺失时自动下载官方包） ----------
+verify_or_fix "工具链: $CSKY_TOOLCHAIN_DIR" 'has_tc' \
+  bash "$SCRIPT_DIR/install_toolchain.sh"
 
 # ---------- 2. macOS wrapper ----------
 if [ "$OS" = "Darwin" ]; then
@@ -69,18 +75,19 @@ verify_or_fix "工具链可执行(csky-abiv2-elf-gcc --version)" \
 
 # ---------- 4. Python 环境（venv + yoctools + SCons） ----------
 PYTEST='[ -x "$YOC_VENV/bin/python" ] && "$YOC_VENV/bin/python" -c "import SCons, yoctools"'
+start_t
 if eval "$PYTEST" >/dev/null 2>&1; then
   pass "Python 环境: $YOC_VENV (yoctools + SCons)"
 elif [ "$DRY" = 1 ]; then
-  echo "  [FIX?] Python 环境缺失  ->  bash scripts/setup_env.sh（会重装依赖，可能耗时）"
+  say "  [FIX?] Python 环境缺失 ($(el)s)  ->  bash scripts/setup_env.sh（会重装依赖，可能耗时）"
   fixed=$((fixed+1))
 else
-  echo "  [FIX] Python 环境缺失，执行 setup_env.sh（重装 yoctools/SCons，可能耗时）"
+  say "  [FIX] Python 环境缺失，执行 setup_env.sh（重装 yoctools/SCons，可能耗时）"
   bash "$SCRIPT_DIR/setup_env.sh" >> "$LOG" 2>&1
   if eval "$PYTEST" >/dev/null 2>&1; then
-    echo "  [OK] Python 环境（已自动修复）"; fixed=$((fixed+1))
+    pass "Python 环境（已自动修复）"
   else
-    echo "  [!!] Python 环境修复失败，见 $LOG"; bad=$((bad+1))
+    fail "Python 环境修复失败，见 $LOG"
   fi
 fi
 
@@ -107,12 +114,14 @@ verify_or_fix "board CliRegion 补丁 (KEEP CliRegion)" \
   bash "$SCRIPT_DIR/apply_yoc_patches.sh"
 
 # ---------- 8. 只提示，不修复 ----------
+start_t
 if [ -e "$SERIAL_PORT" ]; then
   pass "串口设备: $SERIAL_PORT"
 else
   info "串口不存在（未接板或端口号不同）: $SERIAL_PORT —— 改 .env 或 SERIAL_PORT=... 覆盖"
 fi
 if [ "$OS" = "Darwin" ]; then
+  start_t
   if colima status >/dev/null 2>&1; then
     pass "Colima VM"
   else
@@ -120,11 +129,12 @@ if [ "$OS" = "Darwin" ]; then
   fi
 fi
 
-echo
-echo "结果：OK=$ok  FIXED=$fixed  BAD=$bad"
+TOTAL="$(awk -v a="$SCRIPT_T0" -v b="$(_now)" 'BEGIN{printf "%.1f", b-a}')"
+say ""
+say "结果：OK=$ok  FIXED=$fixed  BAD=$bad  总耗时=${TOTAL}s"
 if [ "$bad" -eq 0 ]; then
-  echo "环境正常，可以编译/烧录。"
+  say "环境正常，可以编译/烧录。日志: $LOG"
   exit 0
 fi
-echo "仍有 $bad 项未解决；修复日志: $LOG"
+say "仍有 $bad 项未解决；修复日志: $LOG"
 exit 1

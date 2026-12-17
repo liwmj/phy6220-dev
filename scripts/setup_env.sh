@@ -47,22 +47,17 @@ python -c "import SCons, sys; print('✓ SCons', SCons.__version__)" || {
 python3 "$SCRIPT_DIR/patch_yoctools.py" || true
 echo "✓ Python 环境就绪: $YOC_VENV"
 
-# ---------- 3. C-SKY 工具链 wrapper (macOS) ----------
+# ---------- 3. C-SKY 工具链（缺失时自动下载官方包） + macOS wrapper ----------
 # 工具链默认放在 ~/yoc_sdk/csky_toolchain（不放仓库内），可用 CSKY_TOOLCHAIN_DIR 覆盖
 CSKY_TOOLCHAIN_DIR="${CSKY_TOOLCHAIN_DIR:-$HOME/yoc_sdk/csky_toolchain}"
 export CSKY_TOOLCHAIN_DIR
+bash "$SCRIPT_DIR/install_toolchain.sh"
 if [ "$OS" = "Darwin" ]; then
-  TC_BIN="$CSKY_TOOLCHAIN_DIR/bin"
-  if [ -x "$TC_BIN/csky-elfabiv2-gcc" ] || [ -x "$TC_BIN/csky-abiv2-elf-gcc" ]; then
-    bash "$SCRIPT_DIR/gen_csky_wrapper.sh"
-  else
-    echo "⚠ 未找到 C-SKY 工具链: $TC_BIN"
-    echo "  请将官方 csky-elfabiv2 工具链解压到 $CSKY_TOOLCHAIN_DIR（应存在 $CSKY_TOOLCHAIN_DIR/bin/csky-elfabiv2-gcc）后重跑"
-  fi
+  bash "$SCRIPT_DIR/gen_csky_wrapper.sh"
 else
-  [ -d "$CSKY_TOOLCHAIN_DIR/bin" ] && export PATH="$CSKY_TOOLCHAIN_DIR/bin:$PATH"
+  export PATH="$CSKY_TOOLCHAIN_DIR/bin:$PATH"
   command -v csky-abiv2-elf-gcc >/dev/null 2>&1 && echo "✓ 使用系统 C-SKY 工具链" \
-    || echo "⚠ 未找到 csky-abiv2-elf-gcc，请安装工具链并加入 PATH（或设 CSKY_TOOLCHAIN_DIR）"
+    || echo "⚠ 未找到 csky-abiv2-elf-gcc，请检查 $CSKY_TOOLCHAIN_DIR/bin"
 fi
 
 # ---------- 4. YoC 工作区 ----------
@@ -83,7 +78,7 @@ bash "$SCRIPT_DIR/apply_yoc_patches.sh" || true
 echo ""
 echo "========================================"
 echo "  完成。下一步："
-echo "    bash scripts/build_helloworld.sh"
+echo "    bash scripts/build.sh"
 echo "    bash scripts/make_prim_from_elf.sh"
 echo "    cd tools/flasher && python3 flash_new_prim.py"
 echo "========================================"

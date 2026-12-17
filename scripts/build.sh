@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 通用构建：在 YoC 工作区编译指定 solution，产物 yoc.elf
-# 用法: ./build_helloworld.sh [solution]
+# 用法: ./build.sh [solution]   默认 helloworld；例如 ./build.sh myapp
 # 环境变量: YOC_WORKSPACE(默认 ~/yoc_workspace) YOC_VENV(~/yoc_venv) JOBS(1) LOG(/tmp/yoc_build.log)
 set +e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
