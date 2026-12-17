@@ -41,7 +41,7 @@ SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 
 | 依赖 | 处理方式 |
 |---|---|
-| C-SKY 工具链 | **自动下载官方包并解压**到 `~/yoc_sdk/csky_toolchain`（可用 `CSKY_TOOLCHAIN_URL` 换镜像） |
+| C-SKY 工具链 | **自动下载官方包并解压**到 `~/yoc_sdk/csky_toolchain`；下载不完整/损坏会清缓存重试 3 次；可用 `CSKY_TOOLCHAIN_URL` 换镜像、`CSKY_TOOLCHAIN_SHA256` 强校验 |
 | macOS Colima + Python 3.11 | `setup_env.sh` 用 Homebrew 安装并启动 Colima；**前提是已装 Homebrew** |
 | Python venv + yoctools + SCons | 自动创建并安装、打 macOS 兼容 patch |
 | YoC SDK / board / solutions | 自动 `yoc init` + `yoc install` |
@@ -76,20 +76,56 @@ SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 | Docker 构建 | `bash docker/build.sh` | 构建 `phy6220-yoc` 镜像 |
 | Docker 运行 | `bash docker/run.sh [串口设备]` | 挂载仓库/工作区/工具链，透传 `SERIAL_PORT` |
 
-## 多项目、多板同时调试
+## 多项目、多串口同时调试
 
-- `.env` 是**每个仓库克隆一份**（已 gitignore），代表"这个项目的默认串口/路径"。
-- 同一时刻调试多块板：不用改 `.env`，按命令覆盖即可（优先级：环境变量 > `.env` > 默认值）：
+配置只有一个入口：`scripts/env.sh`，优先级 **环境变量 > 仓库根 `.env` > 默认值**。
+flasher 所有脚本统一从 `tools/flasher/config.py` 读取 `SERIAL_PORT`，所以覆盖方式全一致。
+
+**一块板、一个项目**（把端口写进项目默认值）：
 
 ```bash
-# 终端 A：板 A
+cd phy6220-dev
+cp .env.example .env
+# 编辑 .env：SERIAL_PORT=/dev/cu.usbserial-BG03H6FY
+cd tools/flasher && python3 flash_new_prim.py
+```
+
+**两块板同时调**（两个终端，各自带端口，互不影响）：
+
+```bash
+ls /dev/cu.usbserial-*                 # 先确认两块板的设备名
+# 终端 A
+cd phy6220-dev/tools/flasher
 SERIAL_PORT=/dev/cu.usbserial-AAA python3 flash_new_prim.py
-# 终端 B：板 B
+# 终端 B
+cd phy6220-dev/tools/flasher
 SERIAL_PORT=/dev/cu.usbserial-BBB python3 flash_new_prim.py
 ```
 
-- 多个项目共用同一个 `~/yoc_workspace` 没问题：solution 按名字区分，`build.sh <name>` 指定即可。
-- 想给某个项目固定一块板：在该项目的 `.env` 里写死 `SERIAL_PORT`。
+同一套覆盖方式适用于所有工具，例如：
+
+```bash
+SERIAL_PORT=/dev/cu.usbserial-AAA python3 uart_listen.py        # 看 A 板输出
+SERIAL_PORT=/dev/cu.usbserial-BBB python3 recover.py check      # 体检 B 板
+SERIAL_PORT=/dev/cu.usbserial-BBB python3 write_fcds.py 11:22:33:44:55:66 --yes
+```
+
+**多个项目（各自 clone）同时开发**：每个仓库的 `.env` 各写自己的默认串口即可；
+多个项目共用同一个 `~/yoc_workspace` 没问题，solution 按名字区分：
+
+```bash
+bash scripts/build.sh myapp            # 编译 ~/yoc_workspace/solutions/myapp
+bash scripts/build.sh helloworld       # 编译官方示例
+```
+
+**临时一次性覆盖**（CI / 借别人的板）：
+
+```bash
+SERIAL_PORT=/dev/cu.usbserial-CCC JOBS=1 bash scripts/build.sh
+SERIAL_PORT=/dev/cu.usbserial-CCC python3 tools/flasher/flash_new_prim.py
+```
+
+> 注意：同一个串口不要同时被两个进程占用；换板时只改变量、不要改代码。
 
 ## 环境要求
 
