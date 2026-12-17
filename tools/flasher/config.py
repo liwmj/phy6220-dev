@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""共享配置：串口等，均可通过环境变量覆盖。
+"""共享配置：串口等，可被环境变量或仓库根 `.env` 覆盖。
 
-串口优先级：
-  1. 环境变量 SERIAL_PORT
-  2. 自动检测：系统上恰好只有一个 USB 串口时直接使用
-  3. 都没有 -> 空字符串，并在 stderr 给出提示（脚本打开串口时会报错）
+串口优先级（高 -> 低）：
+  1. 环境变量 SERIAL_PORT（命令行临时覆盖，最常用）
+  2. 仓库根 `.env` 里的 SERIAL_PORT（项目默认值，已 gitignore）
+  3. 自动检测：系统上恰好只有一个 USB 串口时直接使用
+  4. 以上都没有 -> 空字符串，并在 stderr 提示（打开串口时会报错）
 """
 import glob
 import os
 import sys
 
-SERIAL_BAUD = int(os.environ.get('SERIAL_BAUD', '115200'))
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_DOTENV = os.path.join(_ROOT, '.env')
 
 _PORT_PATTERNS = (
     '/dev/cu.usbserial-*',    # macOS（FTDI/CH340 等）
@@ -18,6 +20,26 @@ _PORT_PATTERNS = (
     '/dev/ttyUSB*',           # Linux
     '/dev/ttyACM*',           # Linux CDC-ACM
 )
+
+
+def _load_dotenv():
+    """读取仓库根 .env；已导出的环境变量优先，文件里的值不会覆盖它。"""
+    if not os.path.isfile(_DOTENV):
+        return
+    try:
+        with open(_DOTENV, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, value = line.split('=', 1)
+                key = key.strip()
+                value = value.strip().strip('"\'')
+                if not key or os.environ.get(key):
+                    continue
+                os.environ[key] = os.path.expandvars(os.path.expanduser(value))
+    except OSError as e:
+        sys.stderr.write('[config] 读取 %s 失败: %s\n' % (_DOTENV, e))
 
 
 def detect_ports():
@@ -42,4 +64,6 @@ def _auto_port():
     return ''
 
 
+_load_dotenv()
+SERIAL_BAUD = int(os.environ.get('SERIAL_BAUD', '115200'))
 SERIAL_PORT = os.environ.get('SERIAL_PORT') or _auto_port()

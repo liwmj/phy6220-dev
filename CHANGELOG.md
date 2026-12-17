@@ -28,11 +28,15 @@
 - **`docker/`**：Linux x86_64 可复现构建镜像（工具链挂载 `/opt/csky_toolchain`，
   `run.sh` 透传 `SERIAL_PORT`）。
 - **`CHANGELOG.md`**：本文件。
+- **flasher 自动读取仓库根 `.env`**：`tools/flasher/config.py` 启动时解析 `SERIAL_PORT` /
+  `SERIAL_BAUD` 等项目配置，直接 `python3 flash_new_prim.py` 即可生效，无需先 `source env.sh`；
+  已导出的环境变量优先级更高。
 
 ### Changed
 
 - **串口配置不再写死本地设备**：flasher 统一读 `tools/flasher/config.py`；
-  `SERIAL_PORT` 未设置时自动检测唯一 USB 串口，检测到多个会提示必须显式指定。
+  `SERIAL_PORT` 未设置时自动检测唯一 USB 串口；**检测到多个串口时拒绝自动选择**，
+  列出候选并提示用 `SERIAL_PORT` 指定（避免烧错板）。
 - **`build_helloworld.sh` → `build.sh`**：本质是通用编译入口（`build.sh [solution]`，默认 `helloworld`）。
 - **工具链位置**：由仓库内 `tools/csky_toolchain` 迁到 `~/yoc_sdk/csky_toolchain`；
   wrapper 全部改为环境变量驱动，不含任何用户绝对路径。
@@ -46,6 +50,7 @@
 - **工具链安装失败留下半成品目录**：改为临时目录解压 + 结构校验后再写入。
 - **新建工程缺 `configs/gcc_csky.ld` 导致链接失败**：`new_project.sh` 自动创建指向官方 board
   链接脚本的相对 symlink（换机器/换 HOME 均可用）。
+- **`recover.py` 的 bomtb 路径忽略 `YOC_WORKSPACE`**：改为从环境变量解析。
 - 仓库内不再残留写死的本地绝对路径（`/Users/...`）与本地串口设备号。
 
 ### Verified
@@ -53,3 +58,7 @@
 - 删除 `~/csky_wrapper/csky-abiv2-elf-gcc` 后运行 `doctor.sh`：自动重建，`OK=9 FIXED=1 BAD=0`。
 - 用 `file://` 本地包模拟全新环境：下载 → 校验（76 MB）→ 解压 → 安装（332 MB）→ `build.sh` 通过。
 - 异常包测试：18 字节假包、11 MB 全零文件均在重试 3 次后被拒绝，且不创建目标目录。
+- 串口解析四种场景实测：仅 `.env` → 使用 `.env`；环境变量 + `.env` → 环境变量优先；
+  无 `.env` 且多串口 → 拒绝并列出候选；模拟单串口 → 自动使用。
+- 实机 `recover.py check`（未导出环境变量，仅靠 `.env`）：正确连上 `BG03H6FY`，
+  `Chip Reset Ok`，bomtb / boot / FCDS 分区检查全部正常。

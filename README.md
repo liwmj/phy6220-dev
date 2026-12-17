@@ -103,6 +103,26 @@ cd phy6220-dev/tools/flasher
 SERIAL_PORT=/dev/cu.usbserial-BBB python3 flash_new_prim.py
 ```
 
+### 多个串口时，为什么不会自动选
+
+自动检测只认「系统上恰好一个 USB 串口」。插着下载器、调试串口、其他板子时，猜错端口等于烧错板，
+所以 `config.py` 会**直接拒绝**并列出候选（随后退出，不碰任何设备）：
+
+```
+[config] 检测到多个串口，请用 SERIAL_PORT 指定: /dev/cu.usbserial-0001, /dev/cu.usbserial-BG03H6FY
+Error: Open , 115200 baud! Error: [Errno 2] could not open port : ...
+```
+
+指定端口有三种方式，优先级 **环境变量 > 仓库根 `.env` > 自动检测**：
+
+| 方式 | 写法 | 适用场景 |
+|---|---|---|
+| 临时（本次命令） | `SERIAL_PORT=/dev/cu.usbserial-AAA python3 flash_new_prim.py` | 同时调多块板、借用别人的板 |
+| 项目默认 | 仓库根 `.env` 写 `SERIAL_PORT=/dev/cu.usbserial-AAA` | 这个项目固定用某块板 |
+| 当前终端 | `export SERIAL_PORT=/dev/cu.usbserial-AAA` | 一个终端长时间只操作同一块板 |
+
+> flasher 启动时会自动读取仓库根 `.env`（不需要 `source env.sh`）；shell 里已 `export` 的变量始终优先。
+
 同一套覆盖方式适用于所有工具，例如：
 
 ```bash

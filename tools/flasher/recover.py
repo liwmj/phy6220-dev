@@ -28,7 +28,8 @@ from fcds_guard import check_erase_safe
 from config import SERIAL_PORT as PORT
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))  # phy6220-dev/
-BOMTB_SRC = os.path.expanduser('~/yoc_workspace/boards/phy6220_evb/bootimgs/bomtb')
+YOC_WORKSPACE = os.environ.get('YOC_WORKSPACE', os.path.expanduser('~/yoc_workspace'))
+BOMTB_SRC = os.path.join(YOC_WORKSPACE, 'boards', 'phy6220_evb', 'bootimgs', 'bomtb')
 BOOT_DEFAULT = os.path.join(PROJECT_DIR, 'firmware', 'hello_world.bin')
 
 # Flash 地址
