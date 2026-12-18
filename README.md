@@ -76,6 +76,11 @@ SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 | Docker 构建 | `bash docker/build.sh` | 构建 `phy6220-yoc` 镜像 |
 | Docker 运行 | `bash docker/run.sh [串口设备]` | 挂载仓库/工作区/工具链，透传 `SERIAL_PORT` |
 
+> **烧录前注意**：系统里插了多个 USB 串口（下载器、调试口、多块板）时，flasher **不会自动猜端口**——
+> 会列出候选并直接退出，避免烧错板。用 `SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py`
+> 临时指定，或把 `SERIAL_PORT` 写进仓库根 `.env` 作为项目默认值
+> （优先级：环境变量 > `.env` > 唯一串口自动检测）。详见[多项目、多串口同时调试](#多项目多串口同时调试)。
+
 ## 多项目、多串口同时调试
 
 配置只有一个入口：`scripts/env.sh`，优先级 **环境变量 > 仓库根 `.env` > 默认值**。
@@ -195,6 +200,8 @@ docker buildx ls        # 能看到 colima/default builder
 ```bash
 python3 -m unittest discover -s tests -v     # config/.env 优先级等纯逻辑测试
 bash -n scripts/*.sh                         # shell 语法
+bash scripts/smoke_test.sh                   # 冒烟：.env / 环境变量 / 多串口拒绝自动选择
+bash scripts/smoke_test.sh --all             # 追加实机（FCDS/串口输出）与 Docker 端到端
 ```
 
 CI（`.github/workflows/ci.yml`）在每次 push/PR 跑：shell 语法、shellcheck（error 级）、`py_compile`、单元测试。

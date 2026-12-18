@@ -2,7 +2,6 @@ name: ci
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -35,3 +34,8 @@ jobs:
         run: |
           # config.py 在无串口环境下应给出提示且不崩溃
           python3 -c "import sys; sys.path.insert(0, 'tools/flasher'); import config; print('port=', repr(config.SERIAL_PORT))"
+
+      # CI 无 .env、无串口、无 Docker 服务：跑配置解析部分（第 1 项自动 SKIP，
+      # 第 3 项落在“0 个串口 → SERIAL_PORT 为空”分支），实机/Docker 分支不启用
+      - name: 冒烟测试（.env / 环境变量 / 自动检测）
+        run: bash scripts/smoke_test.sh
