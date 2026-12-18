@@ -242,6 +242,18 @@ CI（`.github/workflows/ci.yml`）在每次 push/PR 跑两个作业：
 - `setup-env-workspace`：把 `YOC_WORKSPACE` 指向 runner 临时目录跑 `setup_env.sh`，断言官方组件落在该目录、
   默认 `~/yoc_workspace` 未被创建（验证配置变量在 CI 环境同样生效）。
 
+`setup-env-workspace` 依赖 gitee（`yoc init` / `yoc install`），海外 runner 上既慢又容易抖，因此做了两层兜底：
+
+1. **gitee 抖动重试**：`setup_env.sh` 里 `yoc init` 与 `yoc install` 失败自动重试 3 次（首次 + 3 次重试 = 共 4 次尝试，
+   间隔 5s）。每次失败打印退出码与本次耗时；4 次全失败时再打印最后一次输出的末尾 10 行，便于区分超时 / 404 /
+   认证问题。命令不存在（退出码 127）时不重试，直接提示检查 `yoc` 是否已安装。`yoc init` 用尽重试后脚本以
+   退出码 1 终止（日志末尾会明确写“✗ yoc init 失败（检查网络 / git 配置）”）；组件安装失败则由后面的
+   “缺失即报错”校验兜住。
+2. **工作区缓存**：`actions/cache@v4` 缓存 `${{ runner.temp }}/yoc_workspace`，key 为
+   `yoc-workspace-<setup_env.sh 内容 hash>`。命中后 `setup_env.sh` 检测到 `components/` 已存在，只走
+   “✓ YoC 工作区已存在”，**跳过 `yoc init` / `yoc install`**，仅重新覆盖 board 补丁（实测冷缓存 4m39s → 命中 29s，
+   缓存包约 164 MB）。key 跟随 `setup_env.sh` 变化，改脚本后下一次会冷跑一次再重新缓存。
+
 ## 环境要求
 
 - **macOS（Apple Silicon）**：Homebrew + Colima + Rosetta 2（脚本自动配置 Colima，Homebrew 需自备）。

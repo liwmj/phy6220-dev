@@ -63,16 +63,40 @@ else
 fi
 
 # ---------- 4. YoC 工作区 ----------
-# yoc 从 gitee 拉取索引/组件，网络抖动很常见：失败自动重试，最多重试 3 次（共 4 次尝试）
+# yoc 从 gitee 拉取索引/组件，网络抖动很常见：失败自动重试，最多重试 3 次（共 4 次尝试）。
+# 每次失败记录退出码与耗时；全部失败时再打印最后一次输出的末尾，便于区分超时 / 404 / 认证问题。
 yoc_retry() {
   local desc="$1"; shift
-  local retries=3 attempt=1
-  until "$@"; do
-    if [ "$attempt" -gt "$retries" ]; then
-      echo "✗ ${desc} 失败（共尝试 $((retries + 1)) 次）"
+  local retries=3 attempt=1 start rc elapsed
+  local out
+  out="$(mktemp 2>/dev/null || true)"
+  while :; do
+    start=$SECONDS
+    set +e
+    "$@" 2>&1 | tee "${out:-/dev/null}"
+    rc=${PIPESTATUS[0]}
+    set -e
+    if [ "$rc" -eq 0 ]; then
+      [ -n "$out" ] && rm -f "$out"
+      return 0
+    fi
+    elapsed=$((SECONDS - start))
+    if [ "$rc" -eq 127 ]; then
+      echo "✗ ${desc} 无法执行（命令不存在，退出码 127），不重试"
+      printf '%s\n' "  请确认 yoc 已安装：$YOC_VENV/bin/yoc（重跑 setup_env.sh 会自动装）"
+      [ -n "$out" ] && rm -f "$out"
       return 1
     fi
-    echo "⚠ ${desc} 失败，第 ${attempt}/${retries} 次重试…"
+    if [ "$attempt" -gt "$retries" ]; then
+      echo "✗ ${desc} 失败：共尝试 $((retries + 1)) 次，最后一次耗时 ${elapsed}s，退出码 ${rc}"
+      if [ -n "$out" ]; then
+        echo "  最后一次失败输出（末尾 10 行）："
+        tail -n 10 "$out" | sed 's/^/    /'
+        rm -f "$out"
+      fi
+      return 1
+    fi
+    echo "⚠ ${desc} 失败（退出码 ${rc}，耗时 ${elapsed}s），第 ${attempt}/${retries} 次重试…"
     attempt=$((attempt + 1))
     sleep 5
   done

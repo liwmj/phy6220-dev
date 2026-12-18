@@ -68,6 +68,11 @@
 - **CI 缓存 `YOC_WORKSPACE`**：`setup-env-workspace` 作业用 `actions/cache@v4` 缓存
   `${{ runner.temp }}/yoc_workspace`，key 为 `yoc-workspace-<setup_env.sh 内容 hash>`；
   命中时 `setup_env.sh` 检测到 `components/` 已存在，跳过 `yoc init/install`，只刷新 board 补丁。
+- **重试日志可直接排障**：`yoc_retry` 每次失败打印退出码与本次耗时，4 次全失败时附带最后一次输出的末尾
+  10 行（区分超时 / 404 / 鉴权）；命令不存在（退出码 127）时不再重试，直接提示检查 `$YOC_VENV/bin/yoc`。
+  实现上用 `mktemp` + `tee` 同时保留实时输出与失败回溯。
+- **README CI 章节补充「gitee 重试 + 工作区缓存」说明**：重试次数/间隔、失败退出行为、缓存 key 与命中效果
+  （实测冷缓存 4m39s → 命中 29s，缓存包约 164 MB）。
 - README 增加「开箱即用」「能力入口」「多项目、多串口同时调试」「自动化边界」等章节。
 
 ### Fixed
