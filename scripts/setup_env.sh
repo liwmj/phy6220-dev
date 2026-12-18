@@ -64,17 +64,23 @@ fi
 
 # ---------- 4. YoC 工作区 ----------
 # yoc 从 gitee 拉取索引/组件，网络抖动很常见：失败自动重试，最多重试 3 次（共 4 次尝试）。
-# 每次失败记录退出码与耗时；全部失败时再打印最后一次输出的末尾，便于区分超时 / 404 / 认证问题。
+# 交互式终端下直连执行，保留彩色输出与进度条；非交互环境（CI/重定向）走 tee 落盘，
+# 失败时打印最后一次输出的末尾，便于区分超时 / 404 / 认证问题。
 yoc_retry() {
   local desc="$1"; shift
   local retries=3 attempt=1 start rc elapsed
-  local out
-  out="$(mktemp 2>/dev/null || true)"
+  local out=""
   while :; do
     start=$SECONDS
     set +e
-    "$@" 2>&1 | tee "${out:-/dev/null}"
-    rc=${PIPESTATUS[0]}
+    if [ -t 1 ]; then
+      "$@"                       # 本地终端：直连，保留彩色/进度条
+      rc=$?
+    else
+      [ -n "$out" ] || out="$(mktemp 2>/dev/null || true)"
+      "$@" 2>&1 | tee "${out:-/dev/null}"
+      rc=${PIPESTATUS[0]}
+    fi
     set -e
     if [ "$rc" -eq 0 ]; then
       [ -n "$out" ] && rm -f "$out"
@@ -93,6 +99,8 @@ yoc_retry() {
         echo "  最后一次失败输出（末尾 10 行）："
         tail -n 10 "$out" | sed 's/^/    /'
         rm -f "$out"
+      else
+        echo "  （本地终端已实时输出，失败详情见上方）"
       fi
       return 1
     fi
