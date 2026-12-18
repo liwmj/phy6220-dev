@@ -20,7 +20,7 @@
 |------|--------|------|
 | `YOC_SDK_HOME` | `~/yoc_sdk` | 官方资产根目录 |
 | `CSKY_TOOLCHAIN_DIR` | `$YOC_SDK_HOME/csky_toolchain` | 工具链位置（Linux 直接用，macOS 由 wrapper 转发） |
-| `YOC_WORKSPACE` | `~/yoc_workspace` | YoC SDK / board / solutions |
+| `YOC_WORKSPACE` | `~/yoc_workspace` | YoC SDK / board / solutions（可改到 `$YOC_SDK_HOME/yoc_workspace`） |
 | `YOC_VENV` | `~/yoc_venv` | Python + yoctools + SCons |
 | `SERIAL_PORT` | 空（自动检测唯一 USB 串口） | flasher 串口（`tools/flasher/config.py` 读取） |
 | `SERIAL_BAUD` | `115200` | 串口波特率 |
@@ -39,11 +39,12 @@
 
 ```
 ~/yoc_sdk/                     # 官方资产根目录（YOC_SDK_HOME）
-└── csky_toolchain/            # C-SKY 工具链（x86_64 Linux 二进制）
+├── csky_toolchain/            # C-SKY 工具链（x86_64 Linux 二进制）
+└── yoc_workspace/             # 可选：把 YOC_WORKSPACE 也放进来（工具链与 SDK 同一个根）
 
 ~/csky_wrapper/                # macOS 专用：工具链 wrapper（setup 生成，无硬编码路径）
 
-~/yoc_workspace/               # YoC SDK 工作空间（yoc install 安装）
+~/yoc_workspace/               # YoC SDK 工作空间（默认值，可由 YOC_WORKSPACE 改写）
 ├── components/                # 公共组件（aos, rhino, ble_host 等）
 ├── boards/phy6220_evb/        # 板级支持包
 │   ├── bootimgs/              # 预编译 boot 固件 + bomtb
@@ -100,8 +101,6 @@ phy6220-dev/
 │   ├── hello_world.S          # Hello World 裸机固件（已验证）
 │   ├── hello_world.ld         # 链接脚本
 │   └── boot_trace.S           # boot 初始化追踪固件
-├── board/                     # 板级支持包副本（只读参考，权威源在 ~/yoc_workspace）
-├── sdk/                       # 芯片 SDK 副本（只读参考，权威源在 ~/yoc_workspace）
 ├── docs/
 │   ├── setup_guide.md         # 完整搭建指南（15 章节）
 │   ├── architecture.md        # 本文件：官方 vs 私有分离说明

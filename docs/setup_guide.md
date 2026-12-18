@@ -888,9 +888,9 @@ phy6220-dev/
 │       ├── reset_and_listen.py           #   自动复位监听
 │       ├── uart_listen.py                #   串口终端
 │       └── archive/                      #   一次性诊断脚本（历史留档）
-├── sdk/  board/                          # 芯片 SDK / 板级副本（只读参考）
 ├── firmware/                             # 裸机诊断/验证固件
 └── README.md
 ```
 
-> 仓库外（官方资产，setup 生成/安装）：`~/yoc_sdk/csky_toolchain`（工具链）、`~/csky_wrapper`（macOS wrapper）、`~/yoc_workspace`（YoC SDK/board/solutions）、`~/yoc_venv`（Python 环境）。
+> 仓库外（官方资产，setup 生成/安装）：`~/yoc_sdk/csky_toolchain`（工具链）、`~/yoc_workspace`（YoC SDK/board/solutions，
+> 路径由 `YOC_WORKSPACE` 决定，可改到 `$HOME/yoc_sdk/yoc_workspace`）、`~/csky_wrapper`（macOS wrapper）、`~/yoc_venv`（Python 环境）。

@@ -236,7 +236,11 @@ bash scripts/smoke_test.sh                   # 冒烟：.env / 环境变量 / �
 bash scripts/smoke_test.sh --all             # 追加实机（FCDS/串口输出）与 Docker 端到端
 ```
 
-CI（`.github/workflows/ci.yml`）在每次 push/PR 跑：shell 语法、shellcheck（error 级）、`py_compile`、单元测试。
+CI（`.github/workflows/ci.yml`）在每次 push/PR 跑两个作业：
+
+- `lint-and-test`：shell 语法、shellcheck（error 级）、`py_compile`、单元测试、`smoke_test.sh` 配置解析部分；
+- `setup-env-workspace`：把 `YOC_WORKSPACE` 指向 runner 临时目录跑 `setup_env.sh`，断言官方组件落在该目录、
+  默认 `~/yoc_workspace` 未被创建（验证配置变量在 CI 环境同样生效）。
 
 ## 环境要求
 

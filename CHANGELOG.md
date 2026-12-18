@@ -62,6 +62,12 @@
 - **Colima 统一为 aarch64 + vz + Rosetta**（`setup_env.sh` 启动参数、`doctor.sh` 提示、`docs/setup_guide.md`）：
   x86_64 工具链由 Rosetta 直接执行，比 QEMU 模拟整台 x86_64 虚拟机快；已有旧架构 VM 需先 `colima delete`。
 - `scripts/env.sh` 在 macOS 只把 `~/csky_wrapper` 加进 PATH，Linux 直接用工具链 `bin/`。
+- **`setup_env.sh` 的 yoc 网络操作加重试**：`yoc init` 与 `yoc install`（含 `sdk_chip_phy6220` /
+  `phy6220_evb` 的别名回退）失败自动重试 3 次（共 4 次尝试，间隔 5s），应对 gitee 拉取抖动；
+  用尽重试后 `yoc init` 直接失败退出，组件仍走“缺失即报错”的校验。
+- **CI 缓存 `YOC_WORKSPACE`**：`setup-env-workspace` 作业用 `actions/cache@v4` 缓存
+  `${{ runner.temp }}/yoc_workspace`，key 为 `yoc-workspace-<setup_env.sh 内容 hash>`；
+  命中时 `setup_env.sh` 检测到 `components/` 已存在，跳过 `yoc init/install`，只刷新 board 补丁。
 - README 增加「开箱即用」「能力入口」「多项目、多串口同时调试」「自动化边界」等章节。
 
 ### Fixed
@@ -104,3 +110,6 @@
   `check_env.sh` 为 `OK=6 BAD=0`；同一配置写进 `.env` 亦生效；不设变量时仍解析为 `~/yoc_workspace`。
 - 删除该临时工作区后，默认 `~/yoc_workspace` 经 `bash scripts/build.sh helloworld` 验证可用：
   `== BUILD EXIT 0`（约 3.5 分钟），`yoc.elf` 正常生成。
+- CI `setup-env-workspace` 首次运行通过（`e46121b`，13m42s）：`YOC_WORKSPACE` 指向
+  `/home/runner/work/_temp/yoc_workspace`，组件全部落在该目录、默认 `~/yoc_workspace` 未被创建，
+  `check_env.sh` 为 `OK=5 BAD=0`；`yoc init` 从 gitee 拉取索引耗时约 11 分钟。

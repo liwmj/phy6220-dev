@@ -63,13 +63,30 @@ else
 fi
 
 # ---------- 4. YoC 工作区 ----------
+# yoc 从 gitee 拉取索引/组件，网络抖动很常见：失败自动重试，最多重试 3 次（共 4 次尝试）
+yoc_retry() {
+  local desc="$1"; shift
+  local retries=3 attempt=1
+  until "$@"; do
+    if [ "$attempt" -gt "$retries" ]; then
+      echo "✗ ${desc} 失败（共尝试 $((retries + 1)) 次）"
+      return 1
+    fi
+    echo "⚠ ${desc} 失败，第 ${attempt}/${retries} 次重试…"
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+}
+
 if [ ! -d "$YOC_WORKSPACE/components" ]; then
   mkdir -p "$YOC_WORKSPACE"
   cd "$YOC_WORKSPACE"
-  yoc init || { echo "✗ yoc init 失败（检查网络 / git 配置）"; exit 1; }
-  yoc install sdk_chip_phy6220   || yoc install chip_phy6220        || true
-  yoc install phy6220_evb        || yoc install board_phy6220_evb   || true
-  yoc install helloworld         || true
+  yoc_retry "yoc init" yoc init || { echo "✗ yoc init 失败（检查网络 / git 配置）"; exit 1; }
+  yoc_retry "yoc install sdk_chip_phy6220" yoc install sdk_chip_phy6220 \
+    || yoc_retry "yoc install chip_phy6220" yoc install chip_phy6220 || true
+  yoc_retry "yoc install phy6220_evb" yoc install phy6220_evb \
+    || yoc_retry "yoc install board_phy6220_evb" yoc install board_phy6220_evb || true
+  yoc_retry "yoc install helloworld" yoc install helloworld || true
 else
   echo "✓ YoC 工作区已存在: $YOC_WORKSPACE"
 fi

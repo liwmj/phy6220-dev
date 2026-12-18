@@ -53,6 +53,14 @@ jobs:
         with:
           python-version: '3.11'
 
+      # gitee 拉取索引/组件在海外 runner 上很慢（实测 yoc init 约 11 分钟），缓存工作区；
+      # key 跟随 setup_env.sh 的内容变化，脚本一改就重建缓存
+      - name: 缓存 YOC_WORKSPACE
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/yoc_workspace
+          key: yoc-workspace-${{ hashFiles('scripts/setup_env.sh') }}
+
       - name: setup_env.sh（YOC_WORKSPACE 指向临时目录）
         env:
           YOC_WORKSPACE: ${{ runner.temp }}/yoc_workspace
