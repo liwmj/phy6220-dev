@@ -39,3 +39,33 @@ jobs:
       # 第 3 项落在“0 个串口 → SERIAL_PORT 为空”分支），实机/Docker 分支不启用
       - name: 冒烟测试（.env / 环境变量 / 自动检测）
         run: bash scripts/smoke_test.sh
+
+  # 干净 Linux 环境验证 YOC_WORKSPACE 覆盖：官方组件应装到 runner 临时目录，
+  # 而不是默认的 ~/yoc_workspace
+  setup-env-workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # setup_env.sh 固定用 python3.11（yoctools/SCons 的已验证版本）
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: setup_env.sh（YOC_WORKSPACE 指向临时目录）
+        env:
+          YOC_WORKSPACE: ${{ runner.temp }}/yoc_workspace
+        run: |
+          bash scripts/setup_env.sh
+          echo "--- 解析后的配置 ---"
+          bash scripts/check_env.sh
+          echo "--- 落点断言 ---"
+          test -d "$YOC_WORKSPACE/components/sdk_chip_phy6220"
+          test -d "$YOC_WORKSPACE/boards/phy6220_evb"
+          test -d "$YOC_WORKSPACE/solutions/helloworld"
+          if [ -e "$HOME/yoc_workspace" ]; then
+            echo "✗ 默认 ~/yoc_workspace 被创建，YOC_WORKSPACE 未生效"
+            exit 1
+          fi
+          echo "✓ 组件全部落在 $YOC_WORKSPACE，默认目录未被创建"

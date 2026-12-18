@@ -28,6 +28,13 @@
 - **`docker/`**：Linux x86_64 可复现构建镜像（工具链挂载 `/opt/csky_toolchain`，
   `run.sh` 透传 `SERIAL_PORT`）。
 - **`CHANGELOG.md`**：本文件。
+- **README「安装落点与 `YOC_WORKSPACE`」**：说明工具链（`~/yoc_sdk/csky_toolchain`）、YoC 工作区
+  （`YOC_WORKSPACE`，默认 `~/yoc_workspace`）、Python venv（`~/yoc_venv`）三类落点与覆盖变量；
+  给出把工作区改到 `~/yoc_sdk/yoc_workspace` 的 `.env` 写法，以及旧目录不自动迁移、容器内固定
+  `/yoc_workspace` 等注意事项。
+- **CI 验证 `YOC_WORKSPACE` 覆盖**：新增 `setup-env-workspace` 作业，在干净 Linux runner 上把
+  `YOC_WORKSPACE` 指向临时目录跑 `setup_env.sh`，并断言 `components/sdk_chip_phy6220`、
+  `boards/phy6220_evb`、`solutions/helloworld` 均落在该目录、默认 `~/yoc_workspace` 未被创建。
 - **flasher 自动读取仓库根 `.env`**：`tools/flasher/config.py` 启动时解析 `SERIAL_PORT` /
   `SERIAL_BAUD` 等项目配置，直接 `python3 flash_new_prim.py` 即可生效，无需先 `source env.sh`；
   已导出的环境变量优先级更高。
@@ -92,3 +99,8 @@
   `buildx` 构建 `linux/amd64` 镜像 39s（镜像内 `uname -m` = `x86_64`，`csky-elfabiv2-gcc 6.3.0` 可执行）；
   `new_project.sh docker_e2e` 新建工程后 `docker/build_solution.sh docker_e2e` 69s 完成编译 + objcopy，
   产出 78,928 字节 `yoc_new.bin`（md5 `369857601b4e52a9d9760097f9d6495e`），两步退出码均为 0。
+- `YOC_WORKSPACE` 覆盖实测（`YOC_WORKSPACE=$HOME/yoc_sdk/yoc_workspace bash scripts/setup_env.sh`）：
+  工具链/官方组件/solutions 全部落在 `~/yoc_sdk/yoc_workspace`（324 MB），board 补丁写入新路径，
+  `check_env.sh` 为 `OK=6 BAD=0`；同一配置写进 `.env` 亦生效；不设变量时仍解析为 `~/yoc_workspace`。
+- 删除该临时工作区后，默认 `~/yoc_workspace` 经 `bash scripts/build.sh helloworld` 验证可用：
+  `== BUILD EXIT 0`（约 3.5 分钟），`yoc.elf` 正常生成。
