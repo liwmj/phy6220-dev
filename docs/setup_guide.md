@@ -26,34 +26,49 @@
 
 ## 2. macOS 环境准备
 
-### 2.1 安装 Colima（x86_64 Linux 虚拟机）
+### 2.1 安装 Colima（aarch64 VM + Rosetta）
 
-CSKY 工具链是 x86_64 Linux 二进制，在 ARM64 Mac 上需要通过 Colima + Rosetta 2 运行。
+CSKY 工具链是 x86_64 Linux 二进制，在 ARM64 Mac 上用 aarch64 VM + Rosetta 2 执行
+（比 QEMU 模拟整台 x86_64 虚拟机快很多）。
 
 ```bash
 # 安装 Colima 和 Docker CLI
 brew install colima docker docker-compose
 
-# 启动 x86_64 VM（启用 Rosetta 2）
-colima start --arch x86_64 --cpu 4 --memory 4 --disk 20 --vz-rosetta
+# 启动 aarch64 VM（启用 Rosetta 2）
+colima start --arch aarch64 --cpu 4 --memory 4 --disk 20 --vm-type vz --vz-rosetta
 
 # 验证
-colima ssh -- uname -m  # 应输出 x86_64
+colima ssh -- uname -m  # 应输出 aarch64
 ```
 
-### 2.2 安装 Rosetta 2 x86_64 根文件系统
+> VM 的架构创建后不能修改；如果已有旧 VM（比如 x86_64），先 `colima stop && colima delete` 再启动。
+
+### 2.2 VM 内 x86_64 运行库（脚本自动安装）
+
+aarch64 VM 通过 Rosetta 执行 x86_64 工具链，VM 内必须有 x86_64 的 `ld-linux-x86-64.so.2`
+与 glibc。`scripts/gen_csky_wrapper.sh`（`setup_env.sh` / `doctor.sh` 都会调用）检测缺失时会自动执行
+（lima 镜像的 apt 源是 `ports.ubuntu.com`，只有 arm64 包，所以脚本会先把 arm64 源 pin 住、再补一个 amd64 源）：
 
 ```bash
-# 创建 x86_64 rootfs（供工具链链接）
-mkdir -p ~/x86_64-rootfs/lib64
-# 需要 ld-linux-x86-64.so.2，可从任何 x86_64 Linux 提取
-# 或从 Colima VM 复制：
-colima ssh -- "sudo find / -name 'ld-linux-x86-64.so.2' 2>/dev/null"
-# 复制到 ~/x86_64-rootfs/lib64/
-
-# 创建系统级符号链接
-sudo ln -sf ~/x86_64-rootfs/lib64/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2
+colima ssh -- sudo sh -c '
+  . /etc/os-release
+  sed -i "/^Types: deb$/a Architectures: arm64" /etc/apt/sources.list.d/ubuntu.sources
+  printf "deb [arch=amd64] http://archive.ubuntu.com/ubuntu %s main\ndeb [arch=amd64] http://archive.ubuntu.com/ubuntu %s-updates main\n" \
+    "$VERSION_CODENAME" "$VERSION_CODENAME" > /etc/apt/sources.list.d/amd64-archive.list
+  dpkg --add-architecture amd64
+  apt-get update -qq
+  apt-get install -y -qq libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64'
 ```
+
+手工验证：
+
+```bash
+colima ssh -- ls -l /lib64/ld-linux-x86-64.so.2   # 应存在
+```
+
+> 若想绕过 wrapper、在**宿主机**直接运行 x86_64 工具链，才需要自建 `~/x86_64-rootfs` 并软链到宿主机
+> `/lib64`；容器构建用的 amd64 镜像内自带 x86_64 根文件系统，也无需此步骤。
 
 ### 2.3 生成 SSH 配置
 

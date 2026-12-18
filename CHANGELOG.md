@@ -49,9 +49,11 @@
   `quick_check.py` 改为标准 DTR 复位时序，不再各写一套。
 - **安装链路不再静默失败**：`setup_env.sh` 校验 board / `sdk_chip_phy6220` / helloworld 是否真的装上；
   `doctor.sh` 增加组件检查；`install_toolchain.sh` 默认启用官方包 SHA256 校验。
-- `docker/build.sh` 优先用 buildx 构建 `linux/amd64` 镜像；无 buildx 时回退经典构建器并提示
-  （Apple Silicon 上得到 arm64 镜像，x86_64 工具链依赖 Rosetta binfmt）。
+- `docker/build.sh` 需要 buildx 构建 `linux/amd64` 镜像；缺 buildx 且宿主机不是 x86_64 时直接报错
+  并给出安装方法（经典构建器会忽略 `--platform`，在 Apple Silicon 上产出无法运行工具链的 arm64 镜像）。
   `DOCKER_PLATFORM` 仅用于显式覆盖。
+- **Colima 统一为 aarch64 + vz + Rosetta**（`setup_env.sh` 启动参数、`doctor.sh` 提示、`docs/setup_guide.md`）：
+  x86_64 工具链由 Rosetta 直接执行，比 QEMU 模拟整台 x86_64 虚拟机快；已有旧架构 VM 需先 `colima delete`。
 - `scripts/env.sh` 在 macOS 只把 `~/csky_wrapper` 加进 PATH，Linux 直接用工具链 `bin/`。
 - README 增加「开箱即用」「能力入口」「多项目、多串口同时调试」「自动化边界」等章节。
 
@@ -70,18 +72,23 @@
 - **bash 3.2 下 `$VAR（全角括号` 输出乱码/变量丢失**：macOS 自带 bash 3.2 在 UTF-8 locale
   下会把全角字符首字节吞进变量名（如 `$SOLUTION（` 被解析为未定义变量 `SOLUTION\xef`）。
   全仓改为 `${VAR}（`，涉及 `build_solution.sh`、`build.sh`、`install_toolchain.sh`、`doctor.sh`。
+- **aarch64 Colima VM 下 wrapper 报 `rosetta error: failed to open elf at /lib64/ld-linux-x86-64.so.2`**：
+  `gen_csky_wrapper.sh` 现在每次刷新 `colima ssh-config`（VM 重建后端口会变），并在 VM 缺 x86_64
+  运行库时自动安装 `libc6/libstdc++6/libgcc-s1:amd64`。
 - 仓库内不再残留写死的本地绝对路径（`/Users/...`）与本地串口设备号。
 
 ### Verified
 
 - 删除 `~/csky_wrapper/csky-abiv2-elf-gcc` 后运行 `doctor.sh`：自动重建，`OK=9 FIXED=1 BAD=0`。
+- 重建为 aarch64 + vz + Rosetta 的 Colima VM 后运行 `doctor.sh`：自动补装 VM 内 x86_64 运行库，
+  最终 `OK=11 FIXED=0 BAD=0`（1.4s），`csky-abiv2-elf-gcc 6.3.0` 经 wrapper 可正常执行。
 - 用 `file://` 本地包模拟全新环境：下载 → 校验（76 MB）→ 解压 → 安装（332 MB）→ `build.sh` 通过。
 - 异常包测试：18 字节假包、11 MB 全零文件均在重试 3 次后被拒绝，且不创建目标目录。
 - 串口解析四种场景实测：仅 `.env` → 使用 `.env`；环境变量 + `.env` → 环境变量优先；
   无 `.env` 且多串口 → 拒绝并列出候选；模拟单串口 → 自动使用。
 - 实机 `recover.py check`（未导出环境变量，仅靠 `.env`）：正确连上 `BG03H6FY`，
   `Chip Reset Ok`，bomtb / boot / FCDS 分区检查全部正常。
-- 容器链路实测（Apple Silicon + colima/Rosetta）：`buildx` 构建 `linux/amd64` 镜像（440 MB）；
-  容器内 `uname -m` 为 `x86_64`、`csky-elfabiv2-gcc 6.3.0` 可执行；
-  `docker/build_solution.sh demo_docker` 一次启动完成编译 + objcopy，产出 78,928 字节
-  `yoc_new.bin`（md5 `28ab5c896552b237671f706eb0b2053e`），退出码 0。
+- 容器链路实测（Apple Silicon + colima aarch64/Rosetta，干净环境：删除镜像 + prune 构建缓存后重来）：
+  `buildx` 构建 `linux/amd64` 镜像 39s（镜像内 `uname -m` = `x86_64`，`csky-elfabiv2-gcc 6.3.0` 可执行）；
+  `new_project.sh docker_e2e` 新建工程后 `docker/build_solution.sh docker_e2e` 69s 完成编译 + objcopy，
+  产出 78,928 字节 `yoc_new.bin`（md5 `369857601b4e52a9d9760097f9d6495e`），两步退出码均为 0。

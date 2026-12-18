@@ -163,9 +163,32 @@ bash docker/build_solution.sh myapp      # 指定 solution；产出 yoc_new.bin
 ```
 
 工具链不打进镜像，脚本会把 `$CSKY_TOOLCHAIN_DIR` 挂到 `/opt/csky_toolchain`；官方工具链是 x86_64 Linux，
-`docker/build.sh` 优先用 buildx 构建 `linux/amd64` 镜像（`DOCKER_PLATFORM=` 可覆盖）。
-若本机未安装 buildx 插件，会回退经典构建器并提示——Apple Silicon 上得到 arm64 镜像，
-x86_64 工具链靠 colima 的 Rosetta 运行。
+因此镜像必须是 `linux/amd64`（`DOCKER_PLATFORM=` 可覆盖）。
+
+### 前置：Docker 需要 buildx 插件
+
+`docker/build.sh` 依赖 `docker buildx` 来指定镜像架构。**没有 buildx 时经典构建器会忽略 `--platform`**，
+在 Apple Silicon 上会静默构建出 arm64 镜像——镜像能启动，但容器内的 x86_64 工具链会报
+`rosetta error: failed to open elf at /lib64/ld-linux-x86-64.so.2`。因此脚本检测不到 buildx 时会直接报错退出
+（仅在 x86_64 Linux 宿主机上允许回退经典构建器）。
+
+安装与验证：
+
+```bash
+# macOS（Homebrew）
+brew install docker-buildx
+mkdir -p ~/.docker/cli-plugins
+ln -sfn "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx
+
+# Linux（Debian/Ubuntu）
+sudo apt-get install docker-buildx-plugin
+
+# 验证（应输出版本号）
+docker buildx version
+docker buildx ls        # 能看到 colima/default builder
+```
+
+> 首次使用 buildx 会在当前 Docker 上下文中创建 builder；colima 用户无需额外配置。
 
 ## 质量保障
 

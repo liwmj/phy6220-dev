@@ -130,7 +130,7 @@ if [ "$OS" = "Darwin" ]; then
   if colima status >/dev/null 2>&1; then
     pass "Colima VM"
   else
-    fail "Colima VM 未运行 —— 执行: colima start --arch x86_64 --cpu 4 --memory 4 --disk 20 --vz-rosetta"
+    fail "Colima VM 未运行 —— 执行: colima start --arch aarch64 --cpu 4 --memory 4 --disk 20 --vm-type vz --vz-rosetta"
   fi
 fi
 

@@ -11,6 +11,31 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 0
 fi
 
+# VM 重建后 SSH 端口/密钥会变，wrapper 依赖这份配置，每次重新生成
+colima ssh-config > "$HOME/.colima/colima_ssh_config" 2>/dev/null || true
+
+# aarch64 VM 通过 Rosetta 执行 x86_64 工具链，VM 内必须有 x86_64 运行库；
+# 缺失时自动补装（幂等，仅首次需要，约 30–60s）
+if colima status >/dev/null 2>&1 \
+   && ! colima ssh -- test -e /lib64/ld-linux-x86-64.so.2 >/dev/null 2>&1; then
+  echo "→ 为 Colima VM 安装 x86_64 运行库（Rosetta 需要）..."
+  colima ssh -- sudo sh -c '
+    . /etc/os-release
+    # lima 镜像默认用 ports.ubuntu.com（只有 arm64 包）：pin 成 arm64，并补一个 amd64 源
+    if [ -f /etc/apt/sources.list.d/ubuntu.sources ] \
+       && ! grep -q "Architectures: arm64" /etc/apt/sources.list.d/ubuntu.sources; then
+      sed -i "/^Types: deb$/a Architectures: arm64" /etc/apt/sources.list.d/ubuntu.sources
+    fi
+    if [ ! -f /etc/apt/sources.list.d/amd64-archive.list ]; then
+      printf "deb [arch=amd64] http://archive.ubuntu.com/ubuntu %s main\ndeb [arch=amd64] http://archive.ubuntu.com/ubuntu %s-updates main\n" \
+        "$VERSION_CODENAME" "$VERSION_CODENAME" > /etc/apt/sources.list.d/amd64-archive.list
+    fi
+    dpkg --add-architecture amd64
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64
+  ' || echo "⚠ VM 内 x86_64 运行库安装失败，编译可能报 rosetta error"
+fi
+
 mkdir -p "$HOME/csky_wrapper"
 for t in gcc g++ cpp ld as ar nm objcopy objdump ranlib readelf size strings strip addr2line elfedit gcov gprof; do
   W="$HOME/csky_wrapper/csky-abiv2-elf-$t"

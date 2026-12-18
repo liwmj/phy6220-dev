@@ -19,7 +19,9 @@ echo "========================================"
 if [ "$OS" = "Darwin" ]; then
   command -v colima >/dev/null 2>&1 || brew install colima docker
   if ! colima status >/dev/null 2>&1; then
-    colima start --arch x86_64 --cpu 4 --memory 4 --disk 20 --vz-rosetta
+    # aarch64 + vz + Rosetta：x86_64 工具链由 Rosetta 直接执行，比 QEMU 模拟整机快
+    # （已有 VM 的 arch 不能改，如需切换先 colima delete）
+    colima start --arch aarch64 --cpu 4 --memory 4 --disk 20 --vm-type vz --vz-rosetta
   fi
   mkdir -p "$HOME/.colima"
   colima ssh-config > "$HOME/.colima/colima_ssh_config"

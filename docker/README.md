@@ -16,8 +16,9 @@ ls ~/yoc_sdk/csky_toolchain/bin/csky-elfabiv2-gcc
 bash docker/build.sh          # 优先用 buildx 构建 linux/amd64 镜像
 ```
 
-若本机没有 buildx 插件，脚本会回退经典构建器并提示（Apple Silicon 上得到 arm64 镜像，
-x86_64 工具链靠 Rosetta 运行）。`DOCKER_PLATFORM=` / `IMAGE=` 可覆盖默认值。
+若本机没有 buildx 插件，脚本会直接报错（经典构建器会忽略 `--platform`，在 Apple Silicon 上
+构建出 arm64 镜像，容器内 x86_64 工具链无法运行）。安装方法见仓库根 README「Docker 与加速构建」。
+`DOCKER_PLATFORM=` / `IMAGE=` 可覆盖默认值。
 
 ## 3. 运行
 
