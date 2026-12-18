@@ -50,6 +50,38 @@ SERIAL_PORT=/dev/cu.usbserial-XXXX python3 flash_new_prim.py
 | Colima 未启动 | 只给启动命令（不做耗时/重操作） |
 | 原生 Windows | **未验证**；请用 WSL2（等同 Linux x86_64）或 `docker/` |
 
+### 安装落点与 `YOC_WORKSPACE`
+
+脚本装的东西都在仓库之外，共三类：
+
+| 内容 | 默认位置 | 覆盖变量 |
+|---|---|---|
+| C-SKY 工具链 | `~/yoc_sdk/csky_toolchain` | `CSKY_TOOLCHAIN_DIR` |
+| YoC 工作区（官方 SDK、板级包、solutions） | `~/yoc_workspace/{components,boards,solutions}` | `YOC_WORKSPACE` |
+| Python venv（yoctools / SCons） | `~/yoc_venv` | `YOC_VENV` |
+
+想把工作区也收到 `~/yoc_sdk` 下（工具链和 SDK 同一个根，便于整体备份、迁移、清理），在仓库根 `.env` 写一行：
+
+```bash
+YOC_WORKSPACE=$HOME/yoc_sdk/yoc_workspace
+```
+
+然后重跑安装，落点就变成：
+
+```bash
+bash scripts/setup_env.sh
+# ✓ ~/yoc_sdk/csky_toolchain
+# ✓ ~/yoc_sdk/yoc_workspace/components/sdk_chip_phy6220
+# ✓ ~/yoc_sdk/yoc_workspace/boards/phy6220_evb
+# ✓ ~/yoc_sdk/yoc_workspace/solutions/<name>
+```
+
+- `scripts/env.sh` 是唯一配置源（优先级 **环境变量 > 仓库根 `.env` > 默认值**），`setup_env.sh` / `doctor.sh` /
+  `new_project.sh` / `build.sh` / `docker/build_solution.sh` / `smoke_test.sh` 全部读同一个值，改一处即可。
+- 目标目录不存在时 `setup_env.sh` 会重新 `yoc init` + `yoc install`；已存在时只做校验和补丁。
+- 旧的 `~/yoc_workspace` **不会**自动迁移；确认新目录能正常编译后再自行删除。
+- 容器里 `YOC_WORKSPACE` 固定为 `/yoc_workspace`（`docker/` 脚本负责挂载宿主机目录过去）。
+
 ## 能力入口
 
 日常只需要这些入口；`env.sh` / `config.py` / `apply_yoc_patches.sh` / `patch_yoctools.py` / `gen_csky_wrapper.sh` / `install_toolchain.sh` 等属于内部实现，由入口自动调用，不用手动执行。
@@ -227,7 +259,7 @@ phy6220-dev/
 └── NOTICE            # 第三方来源说明
 ```
 
-> **本仓库不包含**：官方 C-SKY 工具链（安装到 `~/yoc_sdk/csky_toolchain`）、`~/csky_wrapper`（自动生成）、`sdk/`、`board/`（官方副本）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。
+> **本仓库不包含**：官方 C-SKY 工具链（安装到 `~/yoc_sdk/csky_toolchain`）、YoC 工作区（`YOC_WORKSPACE`，默认 `~/yoc_workspace`，官方 SDK/板级包由 `yoc install` 获取）、`~/csky_wrapper`（自动生成）、`docs/*.pdf`、`tools/flasher/archive/`（bring-up 诊断留档）。
 
 ## 烧录机制（简要）
 
