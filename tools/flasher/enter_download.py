@@ -36,7 +36,8 @@ def probe_bootloader(port, timeout=0.5):
 
 def enter_download(port, soft_timeout=5.0, hard_timeout=1.5, soft_retries=3,
                    log=print, skip_soft_cmd=False, app_wait=3.5, force=None):
-    """force: None=先软后硬（默认）；'soft'=只走软入口，失败不兜底；'hard'=跳过软入口，直接 DTR 复位。"""
+    """force: None=先硬后软（默认，硬入口快、软入口兜底无RST板）；
+              'soft'=只走软入口，失败不兜底；'hard'=只走硬入口，失败不兜底。"""
     port.timeout = 0.08
     t0 = time.time()
 
@@ -59,10 +60,33 @@ def enter_download(port, soft_timeout=5.0, hard_timeout=1.5, soft_retries=3,
              % (force, time.time() - t0))
         return 'already'
 
-    # 1) 软入口：整段序列重试 soft_retries 次；每次都先确认 APP 在跑，再窗口内重发
+    # 1) 硬入口优先：DTR 脉冲复位（快，0.12s + hard_timeout 等待）
+    if force != 'soft':
+        _tag('hard', 'begin: rts=HIGH dtr=released')
+        port.rts = False            # TM=高（下载）
+        port.dtr = False
+        time.sleep(0.05)
+        port.reset_input_buffer()
+        _tag('hard', 'trigger: action=DTR-pulse duration=0.12s')
+        port.dtr = True
+        time.sleep(0.12)
+        port.dtr = False
+        buf = _poll(port, b'cmd>>:', hard_timeout)
+        got_cmd = b'cmd>>:' in buf
+        _tag('hard', 'result: window=%.1fs bytes=%d cmd>>:=%s (bytes 可能含 APP hello world 噪声)'
+             % (hard_timeout, len(buf), got_cmd))
+        if got_cmd and probe_bootloader(port, 0.6):
+            _tag('hard', 'done: ok=True tries=1 via=hard elapsed=%.2fs' % (time.time() - t0))
+            return 'hard'
+        _tag('hard', 'done: ok=False reason=%s elapsed=%.2fs'
+             % ('rdreg_unconfirmed' if got_cmd else 'cmd_marker_missing', time.time() - t0))
+
     if force == 'hard':
-        _tag('hard', 'begin: skip soft entry (force=hard)')
-        soft_retries = 0
+        _tag('hard', 'done: ok=False reason=force_hard_no_fallback elapsed=%.2fs'
+             % (time.time() - t0))
+        return None
+
+    # 2) 软入口兜底：AT+REBOOT（无 RST 线时靠这个进下载）
     for rnd in range(1, soft_retries + 1):
         _tag('soft', 'round %d/%d begin: rts=LOW dtr=released elapsed=%.2fs'
              % (rnd, soft_retries, time.time() - t0))
@@ -118,30 +142,7 @@ def enter_download(port, soft_timeout=5.0, hard_timeout=1.5, soft_retries=3,
             _tag('soft', 'round %d/%d done: ok=False tries=%d reason=cmd_marker_missing elapsed=%.2fs'
                  % (rnd, soft_retries, attempt, time.time() - t0))
 
-    if force == 'soft':
-        _tag('soft', 'done: ok=False reason=force_soft_no_fallback elapsed=%.2fs'
-             % (time.time() - t0))
-        return None
-
-    # 2) DTR 硬件复位（force=hard 跳过软入口后直接到这里）
-    _tag('hard', 'begin: rts=HIGH dtr=released')
-    port.rts = False            # TM=高（下载）
-    port.dtr = False
-    time.sleep(0.05)
-    port.reset_input_buffer()
-    _tag('hard', 'trigger: action=DTR-pulse duration=0.12s')
-    port.dtr = True
-    time.sleep(0.12)
-    port.dtr = False
-    buf = _poll(port, b'cmd>>:', hard_timeout)
-    got_cmd = b'cmd>>:' in buf
-    _tag('hard', 'result: window=%.1fs bytes=%d cmd>>:=%s (bytes 可能含 APP hello world 噪声)'
-         % (hard_timeout, len(buf), got_cmd))
-    if got_cmd and probe_bootloader(port, 0.6):
-        _tag('hard', 'done: ok=True tries=1 via=hard elapsed=%.2fs' % (time.time() - t0))
-        return 'hard'
-    _tag('hard', 'done: ok=False tries=1 reason=%s elapsed=%.2fs'
-         % ('rdreg_unconfirmed' if got_cmd else 'cmd_marker_missing', time.time() - t0))
+    _tag('auto', 'done: ok=False reason=all_paths_failed elapsed=%.2fs' % (time.time() - t0))
     return None
 
 
@@ -215,6 +216,52 @@ def return_to_app(port, log=print, timeout=6.0, dtr_fallback=True,
     log('[return_to_app] DTR fallback FAILED，收到 %d 字节: %r elapsed=%.2fs'
         % (len(buf), buf.decode('ascii', 'replace')[:200], time.time() - t0))
     return False
+
+
+def connect_download(port, force=None, log=print):
+    """进下载模式 + 完成握手（ReadRevision/FlashUnlock/SetBaud/ExpFlashSize）。
+
+    返回 phyflasher 对象（已就绪，可直接读写 flash），失败返回 None。
+    兼容无 RST 线的板：force='soft' 时不碰 DTR。
+    """
+    import sys, os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from phy6220_flash import phyflasher
+
+    mode = enter_download(port, soft_timeout=5.0, hard_timeout=1.5,
+                          soft_retries=3, force=force, log=log)
+    if mode is None:
+        log('!! 无法进入下载模式，中止')
+        return None
+    log('>>> 已进入下载模式，方式 = %s' % mode)
+
+    # 用 phyflasher 包装已打开的端口（不重新 open）
+    phy = phyflasher.__new__(phyflasher)
+    phy._port = port
+    phy.debug = False
+    phy.tm = True
+    phy.next = False
+    phy.chip = 'Unknown'
+    phy.cpbin = 0
+    phy.autoerase = True
+    phy.old_erase_start = 0x400000
+    phy.old_erase_end = 0x400000
+    phy.port = getattr(port, 'portstr', '')
+    phy.tg7100 = False
+    phy.baud = 115200
+
+    port.baudrate = 115200
+    port.timeout = 0.2
+
+    if not phy.ReadRevision():
+        log('!! ReadRevision 失败'); return None
+    if not phy.FlashUnlock():
+        log('!! FlashUnlock 失败'); return None
+    phy.SetBaud(115200)
+    phy.flash_size = 0x80000
+    phy.patch_addr_flash = 0
+    phy.ExpFlashSize()
+    return phy
 
 
 if __name__ == '__main__':

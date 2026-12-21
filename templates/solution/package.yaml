@@ -8,6 +8,8 @@ sdk_chip:
   - sdk_chip_phy6220: v7.7.0
 depends:
   - sdk_chip_phy6220: v7.7.0
+  - kv: v8.1.0
+  - partition: v8.1.0
 
 hw_info:
   cpu_id: cpu0
@@ -31,3 +33,6 @@ source_file:
 
 def_config:
   CONFIG_DEBUG: 2
+  # OTA：board config.yaml 已定义 misc 分区（0x45000, 216KB）作为 OTA 临时下载区
+  # prim 分区标记 update: FULL，支持整包升级
+  # FOTA 差分配置：SHA1 + AES_128_CCM（board config.yaml diff 段）

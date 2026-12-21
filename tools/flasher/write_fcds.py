@@ -27,6 +27,7 @@ import os
 import io
 import time
 import struct
+import serial
 
 from config import SERIAL_PORT as PORT
 FCDS_FLASH_OFFSET = 0x4000
@@ -34,6 +35,21 @@ FCDS_MEM_ADDR = 0x11004000
 FCDS_SIZE = 0x1000  # 4KB
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def connect(force=None):
+    """进下载模式 + 握手，返回 (phy, port)。兼容无 RST 线的板。"""
+    sys.path.insert(0, SCRIPT_DIR)
+    from enter_download import connect_download
+
+    port = serial.Serial(PORT, 115200, timeout=0.2)
+    port.dtr = False
+    port.rts = True
+    phy = connect_download(port, force=force)
+    if phy is None:
+        port.close()
+        sys.exit(1)
+    return phy, port
 
 
 def parse_mac(mac_str):
@@ -102,9 +118,38 @@ def build_fcds(mac):
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
+        print("\n选项:")
+        print("  --force soft   只走软入口(无RST线时用)")
+        print("  --force hard   跳过软入口,直接DTR复位")
+        print("  --yes          跳过确认")
         sys.exit(1)
 
-    mac = parse_mac(sys.argv[1])
+    # 解析参数
+    mac_str = None
+    force = None
+    auto_yes = False
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == '--force':
+            force = args[i + 1] if i + 1 < len(args) else 'soft'
+            i += 2
+        elif arg.startswith('--force='):
+            force = arg.split('=', 1)[1]
+            i += 1
+        elif arg == '--yes':
+            auto_yes = True
+            i += 1
+        else:
+            mac_str = arg
+            i += 1
+
+    if not mac_str:
+        print("错误: 请提供 MAC 地址")
+        sys.exit(1)
+
+    mac = parse_mac(mac_str)
     mac_str = '%02X:%02X:%02X:%02X:%02X:%02X' % tuple(mac)
     print("=== FCDS 校准写入 ===")
     print("MAC 地址: %s" % mac_str)
@@ -122,17 +167,9 @@ def main():
     print("前 16 字节: %s" % ' '.join('%02X' % b for b in fcds_data[:16]))
     print("")
 
-    # 连接芯片
-    sys.path.insert(0, SCRIPT_DIR)
-    from phy6220_flash import phyflasher
-
-    phy = phyflasher(PORT, tm=True)
-    if not phy.Connect(115200):
-        print("连接失败!")
-        sys.exit(1)
-    phy.flash_size = 0x80000
-    phy.patch_addr_flash = 0
-    phy.ExpFlashSize()
+    # 连接芯片（用 enter_download，兼容无 RST 线）
+    print("=== 连接芯片（force=%s）===" % force)
+    phy, port = connect(force=force)
     print("芯片连接成功!")
     print("")
 
@@ -145,12 +182,12 @@ def main():
             print("⚠️  FCDS 已有数据，将被覆盖!")
     print("")
 
-    # 确认（命令行模式跳过确认）
-    if '--yes' not in sys.argv:
+    # 确认
+    if not auto_yes:
         confirm = input("确认写入 FCDS? (输入 yes): ")
         if confirm.strip().lower() != 'yes':
             print("已取消")
-            phy._port.close()
+            port.close()
             sys.exit(0)
 
     # 擦除 FCDS 扇区
@@ -164,7 +201,7 @@ def main():
     ret = phy.WriteBlockFlash(stream, FCDS_FLASH_OFFSET, len(fcds_data))
     if not ret:
         print("写入失败!")
-        phy._port.close()
+        port.close()
         sys.exit(1)
     print("写入成功!")
     print("")
@@ -174,7 +211,7 @@ def main():
     verify = phy.ReadBusTobArray(FCDS_MEM_ADDR, FCDS_SIZE)
     if verify is None:
         print("验证读取失败!")
-        phy._port.close()
+        port.close()
         sys.exit(1)
 
     mismatches = sum(1 for i in range(len(fcds_data)) if fcds_data[i] != verify[i])
@@ -200,9 +237,10 @@ def main():
     else:
         print("✗ MAC 地址不匹配! 期望: %s" % mac_str)
 
-    phy._port.close()
+    port.close()
     print("")
     print("完成! FCDS 已写入。")
+    print("提示: 请断电重上电让芯片冷启动跑 APP。")
 
 
 if __name__ == '__main__':

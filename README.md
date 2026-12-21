@@ -288,7 +288,7 @@ phy6220-dev/
 
 ## 工程量产
 
-见 [docs/production.md](docs/production.md)：FCDS 结构、MAC 字节序、写入/校验、bomtb、单板量产流程与自检清单。
+见 [docs/production.md](docs/production.md)：Flash 分区布局、FCDS 结构、MAC 地址分配（自生成/购买 OUI）、量产烧录流程、批量产线操作、校验与排障。
 
 ## 文档
 
@@ -297,7 +297,7 @@ phy6220-dev/
 | [docs/setup_guide.md](docs/setup_guide.md) | 环境、编译、烧录、建工程、已知问题 |
 | [docs/architecture.md](docs/architecture.md) | 官方 vs 私有分层、配置体系、升级影响 |
 | [docs/flasher_tools.md](docs/flasher_tools.md) | 烧录脚本作用、软/硬入口、日志格式 |
-| [docs/production.md](docs/production.md) | 量产准备（FCDS/MAC/bomtb） |
+| [docs/production.md](docs/production.md) | 量产手册（分区/MAC/产线流程/排障） |
 | [CHANGELOG.md](CHANGELOG.md) | 重要变更记录 |
 
 ## License
