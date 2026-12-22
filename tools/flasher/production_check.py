@@ -6,7 +6,7 @@
 用法:
   python3 production_check.py                      # 全量自检（FCDS + APP + MAC 登记）
   python3 production_check.py --skip-app            # 跳过 APP 监听（只检 FCDS + MAC）
-  python3 production_check.py --sn BG03H6FY         # 指定 SN（方案 A 登记到注册表）
+  python3 production_check.py --sn SN0001          # 指定 SN（方案 A 登记到注册表）
   python3 production_check.py --board-no 0001       # 指定板号（方案 B 登记到注册表）
 
 退出码:

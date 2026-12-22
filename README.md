@@ -146,7 +146,7 @@ SERIAL_PORT=/dev/cu.usbserial-BBB python3 flash_new_prim.py
 所以 `config.py` 会**直接拒绝**并列出候选（随后退出，不碰任何设备）：
 
 ```
-[config] 检测到多个串口，请用 SERIAL_PORT 指定: /dev/cu.usbserial-0001, /dev/cu.usbserial-BG03H6FY
+[config] 检测到多个串口，请用 SERIAL_PORT 指定: /dev/cu.usbserial-0001, /dev/cu.usbserial-XXXX
 Error: Open , 115200 baud! Error: [Errno 2] could not open port : ...
 ```
 

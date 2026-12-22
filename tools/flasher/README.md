@@ -9,8 +9,8 @@
 
 | 变量 | 说明 | 示例 | 默认值 |
 |------|------|------|--------|
-| `SERIAL_PORT` | USB 串口设备路径 | `/dev/cu.usbserial-BG03H6FY` | 自动检测（仅一个串口时） |
-| `SOLUTION` | YoC solution 名（= package.yaml 的 name） | `device_gb_t7_70x00` | `helloworld` |
+| `SERIAL_PORT` | USB 串口设备路径 | `/dev/cu.usbserial-XXXX` | 自动检测（仅一个串口时） |
+| `SOLUTION` | YoC solution 名（= package.yaml 的 name） | `myapp` | `helloworld` |
 
 ### 路径变量（按需设置）
 
@@ -64,25 +64,25 @@ phy6220-dev/tools/flasher/
 ### 设备仓库目录（每类产品一个）
 
 ```
-device-gb-T7-70X00/
+myapp-repo/
 ├── firmware/                    # 固件 + MAC 注册表（按仓库隔离）
 │   ├── latest/                  # 最新版本（编译后自动覆盖）
 │   │   ├── merged/              # 合并固件
-│   │   │   └── T7-70X00-merged.bin
+│   │   │   └── myapp-merged.bin
 │   │   └── split/               # 分包固件
-│   │       ├── T7-70X00-boot.img
-│   │       └── T7-70X00-prim.bin
+│   │       ├── myapp-boot.img
+│   │       └── myapp-prim.bin
 │   ├── production/              # 量产版本（打 tag 时拷入）
 │   │   ├── merged/
-│   │   │   └── T7-70X00-merged-v1.0.0.bin
+│   │   │   └── myapp-merged-v1.0.0.bin
 │   │   └── split/
-│   │       ├── T7-70X00-boot-v1.0.0.img
-│   │       └── T7-70X00-prim-v1.0.0.bin
+│   │       ├── myapp-boot-v1.0.0.img
+│   │       └── myapp-prim-v1.0.0.bin
 │   ├── mac_registry.csv         # MAC 注册表（每仓库独立）
 │   ├── oui.txt                  # OUI 配置（购买后创建，切换方案 B）
 │   └── README.md
 ├── tools/
-│   ├── build_model.sh           # 编译（自动拷贝固件到 latest）
+│   ├── build.sh                 # 编译（自动拷贝固件到 latest）
 │   ├── copy_firmware.sh         # 固件拷贝脚本
 │   └── release.sh               # 量产发布（拷 production + 打 tag）
 └── VERSION                      # 版本号
@@ -94,11 +94,11 @@ device-gb-T7-70X00/
 
 | 平台 | 合并固件 | 分包：启动引导 | 分包：业务固件 | 分包：分区表 | 术语说明 |
 |------|---------|--------------|--------------|------------|---------|
-| PHY6220 (YoC) | `T7-70X00-merged.bin` | `T7-70X00-boot.img` | `T7-70X00-prim.bin` | — | prim = primary image（YoC 术语），即业务固件 |
-| ESP32-C2 (ESP-IDF) | `T7-21X00-factory.bin` | `T7-21X00-bootloader.bin` | `T7-21X00-ota_0.bin` | `T7-21X00-partition-table.bin` | ota_0 = OTA 分区 0（ESP-IDF 术语），即业务固件 |
+| PHY6220 (YoC) | `myapp-merged.bin` | `myapp-boot.img` | `myapp-prim.bin` | — | prim = primary image（YoC 术语），即业务固件 |
+| ESP32-C2 (ESP-IDF) | `espapp-factory.bin` | `espapp-bootloader.bin` | `espapp-ota_0.bin` | `espapp-partition-table.bin` | ota_0 = OTA 分区 0（ESP-IDF 术语），即业务固件 |
 
 > `prim` 和 `ota_0` 分别是 YoC 和 ESP-IDF 构建系统的原生产物名，保持一致不易混淆。
-> 量产版本文件名追加版本号后缀：`T7-70X00-prim-v1.0.0.bin`
+> 量产版本文件名追加版本号后缀：`myapp-prim-v1.0.0.bin`
 
 ## 3. MAC 注册表路径解析
 
@@ -108,14 +108,14 @@ device-gb-T7-70X00/
 |--------|------|------|
 | 1 | `MAC_REGISTRY_DIR` | 显式指定目录 |
 | 2 | yoc_workspace VERSION 软链 | `SOLUTION` → workspace → VERSION 软链 → 真实仓库 → `firmware/` |
-| 3 | `PROJECTS_ROOT` + SOLUTION 名 | 拼接出仓库路径（如 `/src/device-gb-T7-70X00/firmware/`） |
+| 3 | `PROJECTS_ROOT` + SOLUTION 名 | 拼接出仓库路径（如 `/src/myapp-repo/firmware/`） |
 | 4 | 脚本所在目录 | 回退（无 SOLUTION 时） |
 
 ### SOLUTION 名 → 仓库名转换规则
 
 ```
-device_gb_t7_70x00  →  device-gb-T7-70X00
-device-gb-T7-71X00  →  device-gb-T7-71X00（已正确格式，不变）
+仓库名默认取 SOLUTION 原值
+若 SOLUTION 形如 device-xxx-yyy，则转为全大写连字符形式
 ```
 
 ## 4. MAC 地址分配方案
@@ -136,7 +136,7 @@ device-gb-T7-71X00  →  device-gb-T7-71X00（已正确格式，不变）
 
 ```bash
 # 在对应设备仓库的 firmware/ 下创建 oui.txt
-SOLUTION=device_gb_t7_70x00 python3 mac_manager.py set-oui ACDE48
+SOLUTION=myapp python3 mac_manager.py set-oui ACDE48
 ```
 
 ## 5. 快速上手
@@ -145,8 +145,8 @@ SOLUTION=device_gb_t7_70x00 python3 mac_manager.py set-oui ACDE48
 
 ```bash
 # 1. 配置串口和 solution（可写入 .env 或命令行指定）
-export SERIAL_PORT=/dev/cu.usbserial-BG03H6FY
-export SOLUTION=device_gb_t7_70x00
+export SERIAL_PORT=/dev/cu.usbserial-XXXX
+export SOLUTION=myapp
 
 # 2. 确认路径解析正确
 python3 mac_manager.py show-oui
@@ -162,7 +162,7 @@ ls ~/yoc_workspace/solutions/$SOLUTION/yoc_new.bin
 cd phy6220-dev/tools/flasher
 
 # 一键烧录（编译→prim→烧录→FCDS→回APP，全程日志）
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-XXXX SOLUTION=myapp \
     python3 flash_new_prim.py 20
 ```
 
@@ -170,7 +170,7 @@ SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
 
 ```bash
 # 方案 A：自生成 MAC（开发/小批量）
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 flash_new_prim.py --force hard 6
 
 # 方案 B：指定 MAC（正式量产）
@@ -182,11 +182,11 @@ python3 write_fcds.py AC:DE:48:00:00:01 --yes     # 写 MAC
 
 ```bash
 # 方案 A
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
-    python3 production_check.py --sn BG03H6FY
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
+    python3 production_check.py --sn SN0001
 
 # 方案 B
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 production_check.py --board-no 0001
 ```
 
@@ -194,15 +194,15 @@ SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
 
 ```bash
 # 分配
-python3 mac_manager.py allocate --sn BG03H6FY          # 方案 A
+python3 mac_manager.py allocate --sn SN0001          # 方案 A
 python3 mac_manager.py allocate --board-no 0001         # 方案 B
 
 # 查询
-python3 mac_manager.py lookup --sn BG03H6FY
+python3 mac_manager.py lookup --sn SN0001
 python3 mac_manager.py list
 
 # 查重
-python3 mac_manager.py check --mac C8A001D9A596
+python3 mac_manager.py check --mac C8A001000001
 ```
 
 ## 6. 日志格式
@@ -211,21 +211,21 @@ python3 mac_manager.py check --mac C8A001D9A596
 
 ```
 [STAGE 1/7] 文件检查 ...... [OK] boot_size=32052 prim_size=150528 elapsed=0.00s
-[STAGE 2/7] 打开串口 ...... [OK] port=/dev/cu.usbserial-BG03H6FY elapsed=0.01s
+[STAGE 2/7] 打开串口 ...... [OK] port=/dev/cu.usbserial-XXXX elapsed=0.01s
 [STAGE 3/7] 进入下载模式 ...... [OK] mode=soft elapsed=3.25s
 [STAGE 4/7] 芯片握手 ...... [OK] flash_size=0x80000 elapsed=0.15s
 [STAGE 5/7] 烧录 boot+prim ...... [OK] prim_verify=0x... fcds_state=0x... elapsed=2.1s
-[STAGE 6/7] FCDS 处理 ...... [OK] action=auto_write mac=C8:A0:01:D9:A5:96 sn=BG03H6FY elapsed=1.2s
-[STAGE 7/7] 回 APP ...... [OK] app_running=True first_line=### T7-70X00 ### elapsed=6.3s
+[STAGE 6/7] FCDS 处理 ...... [OK] action=auto_write mac=C8:A0:01:00:00:01 sn=SN0001 elapsed=1.2s
+[STAGE 7/7] 回 APP ...... [OK] app_running=True first_line=### myapp ### boot_model=myapp-A100 elapsed=6.3s
 ```
 
 ### production_check.py（5 项校验）
 
 ```
-[CHECK 1/5] FCDS 校验 ...... [PASS] mac=C8:A0:01:D9:A5:96
+[CHECK 1/5] FCDS 校验 ...... [PASS] mac=C8:A0:01:00:00:01
 [CHECK 2/5] MAC 唯一性 ...... [PASS] 新登记: mac=... scheme=A
 [CHECK 3/5] bomtb 完整性 ...... [PASS] bomtb[0]=0x00000001
-[CHECK 4/5] APP 运行 ...... [PASS] bytes=287 first_line=### T7-70X00 ###
+[CHECK 4/5] APP 运行 ...... [PASS] bytes=287 first_line=### myapp ###
 [CHECK 5/5] 固件版本 ...... [PASS] expected=1.0.0
 ```
 
@@ -235,9 +235,9 @@ python3 mac_manager.py check --mac C8A001D9A596
 [mac_manager][path] VERSION 软链解析 link=... real_repo=...
 [mac_manager][path] 命中候选目录 dir=...
 [mac_manager][oui] 使用默认 OUI oui=C8:A0:01 source=auto
-[mac_manager][derive] SN → MAC sn=BG03H6FY md5=d9a5965f mac=C8:A0:01:D9:A5:96 method=MD5[:3]
+[mac_manager][derive] SN → MAC sn=SN0001 md5=... mac=C8:A0:01:00:00:01 method=MD5[:3]
 [mac_manager][registry] 注册表已保存 file=... records=1
-[mac_manager][allocate] 方案 A 分配完成 mac=C8:A0:01:D9:A5:96 sn=BG03H6FY
+[mac_manager][allocate] 方案 A 分配完成 mac=C8:A0:01:00:00:01 sn=SN0001
 ```
 
 > 所有日志可用 `grep` 过滤：`grep '\[STAGE'`、`grep '\[CHECK'`、`grep '\[mac_manager\]'`
@@ -247,8 +247,8 @@ python3 mac_manager.py check --mac C8A001D9A596
 在 `phy6220-dev/` 根目录创建 `.env`（已 gitignore）：
 
 ```bash
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY
-SOLUTION=device_gb_t7_70x00
+SERIAL_PORT=/dev/cu.usbserial-XXXX
+SOLUTION=myapp
 # YOC_WORKSPACE=~/yoc_workspace
 # PROJECTS_ROOT=/path/to/projects
 # MAC_REGISTRY_DIR=/path/to/registry

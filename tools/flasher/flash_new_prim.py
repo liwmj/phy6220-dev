@@ -10,7 +10,7 @@
   [STAGE x/N] 阶段名 ...... [OK|FAIL|SKIP] elapsed=Xs
   关键字段用 key=value 打印，便于 grep/解析
 """
-import serial, time, sys, os, io, argparse, hashlib
+import serial, time, sys, os, io, argparse, hashlib, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from phy6220_flash import phyflasher
 from fcds_guard import check_erase_safe
@@ -186,7 +186,11 @@ else:
 
 # ── STAGE 7: 回 APP + 监听确认 ───────────────────────────
 stage_begin()
-ok = return_to_app(port, timeout=6.0, dtr_fallback=(FORCE != 'soft'))
+# capture 收集 return_to_app 期间读到的启动日志：APP 的 "boot model=" 往往在
+# return_to_app 判定已启动时就被读走，若丢弃，本阶段监听会误判 app_running=False
+boot_capture = bytearray()
+ok = return_to_app(port, timeout=6.0, dtr_fallback=(FORCE != 'soft'),
+                   capture=boot_capture)
 if not ok:
     stage_log(7, TOTAL_STAGES, '回 APP', 'FAIL', dtr_fallback=(FORCE != 'soft'))
     port.close(); sys.exit(1)
@@ -194,22 +198,38 @@ if not ok:
 # 监听 APP 输出
 app_ok = False
 if LISTEN > 0:
+    # 发换行触发 CLI 提示符，获取新鲜 APP 输出
+    try:
+        port.write(b'\r\n')
+    except Exception:
+        pass
     buf = bytearray(); t0 = time.time()
     port.timeout = 0.2
     while time.time() - t0 < LISTEN:
-        d = port.read(256)
+        try:
+            d = port.read(256)
+        except Exception:
+            time.sleep(0.02)
+            continue
         if d:
             buf.extend(d)
     txt = buf.decode('ascii', 'replace')
-    app_ok = '###' in txt or 'hello world' in txt or '###Welcome' in txt
+    # 合并 return_to_app 阶段已读走的启动日志，避免漏判
+    full_txt = boot_capture.decode('ascii', 'replace') + txt
+    app_ok = any(m in full_txt for m in ['###', 'hello world', '###Welcome',
+                                          'cli-uart', 'boot model='])
+    # 解析 APP 打印的型号（如 "boot model=myapp-A100 gang=1"），供上层校验烧录型号
+    _mm = re.search(r'boot model=(\S+)', full_txt)
+    model_field = {'boot_model': _mm.group(1)} if _mm else {}
     # 打印 APP 输出摘要
-    first_line = txt.strip().split('\n')[0][:80] if txt.strip() else '(empty)'
+    first_line = txt.strip().split('\n')[0][:80] if txt.strip() else (
+        full_txt.strip().split('\n')[0][:80] if full_txt.strip() else '(empty)')
     stage_log(7, TOTAL_STAGES, '回 APP', 'OK' if app_ok else 'WARN',
-              listen_sec=LISTEN, bytes=len(buf),
-              app_running=app_ok, first_line=first_line)
+              listen_sec=LISTEN, bytes=len(buf) + len(boot_capture),
+              app_running=app_ok, first_line=first_line, **model_field)
     if not app_ok:
         print('--- APP 输出 ---')
-        print(txt[:800])
+        print((boot_capture.decode('ascii', 'replace') + txt)[:800])
 else:
     stage_log(7, TOTAL_STAGES, '回 APP', 'OK', listen_sec=0)
 

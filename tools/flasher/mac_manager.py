@@ -13,11 +13,11 @@
   - 最后回退到脚本所在目录（兼容旧用法）
 
 用法:
-  python3 mac_manager.py allocate --sn BG03H6FY        # 方案 A：从 SN 派生并登记
+  python3 mac_manager.py allocate --sn SN0001        # 方案 A：从 SN 派生并登记
   python3 mac_manager.py allocate --board-no 0001       # 方案 B：递增分配并登记
-  python3 mac_manager.py lookup --sn BG03H6FY           # 查询已登记的 MAC
+  python3 mac_manager.py lookup --sn SN0001           # 查询已登记的 MAC
   python3 mac_manager.py list                           # 列出所有已登记
-  python3 mac_manager.py check --mac C8A001D9A596       # 检查 MAC 是否已登记
+  python3 mac_manager.py check --mac C8A001000001       # 检查 MAC 是否已登记
   python3 mac_manager.py set-oui ACDE48                 # 设置购买的 OUI 前缀（切换方案 B）
   python3 mac_manager.py show-oui                       # 查看当前 OUI 配置
 """
@@ -87,7 +87,7 @@ def _resolve_data_dir():
         # 2b. PROJECTS_ROOT 环境变量 + 仓库名
         projects_root = os.environ.get('PROJECTS_ROOT', '')
         if projects_root:
-            # device_gb_t7_70x00 → device-gb-T7-70X00
+            # myapp_repo → myapp-repo（按连字符约定还原仓库名）
             parts = solution.replace('_', '-').split('-')
             if len(parts) >= 3 and parts[0] == 'device' and parts[1] == 'gb':
                 parts[2] = parts[2].upper()

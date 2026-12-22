@@ -107,7 +107,7 @@
 - 异常包测试：18 字节假包、11 MB 全零文件均在重试 3 次后被拒绝，且不创建目标目录。
 - 串口解析四种场景实测：仅 `.env` → 使用 `.env`；环境变量 + `.env` → 环境变量优先；
   无 `.env` 且多串口 → 拒绝并列出候选；模拟单串口 → 自动使用。
-- 实机 `recover.py check`（未导出环境变量，仅靠 `.env`）：正确连上 `BG03H6FY`，
+- 实机 `recover.py check`（未导出环境变量，仅靠 `.env`）：正确连上 USB 串口设备，
   `Chip Reset Ok`，bomtb / boot / FCDS 分区检查全部正常。
 - 容器链路实测（Apple Silicon + colima aarch64/Rosetta，干净环境：删除镜像 + prune 构建缓存后重来）：
   `buildx` 构建 `linux/amd64` 镜像 39s（镜像内 `uname -m` = `x86_64`，`csky-elfabiv2-gcc 6.3.0` 可执行）；

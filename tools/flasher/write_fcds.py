@@ -13,14 +13,16 @@ MAC 地址:
   - 每块板子必须不同
 
 FCDS 结构（来自 SDK dut_test.c dut_factory_data_t）:
-  偏移 0x00: mac[6]      — MAC 地址（字节序重排后存储）
+  偏移 0x00: mac[6]      — MAC 地址（末 2 字节互换后存储）
   偏移 0x06: reserved[2]  — 对齐填充 0xFF
   偏移 0x08: freqoff[4]   — 频率偏移校准值（0xFFFFFFFF = 用默认值）
   偏移 0x0C: 0xFF * 2584  — 未使用
 
-字节序重排逻辑（来自 dut_hal_mac_store）:
-  Flash[0] = MAC[2], Flash[1] = MAC[3], Flash[2] = MAC[4], Flash[3] = MAC[5]
-  Flash[4] = MAC[0], Flash[5] = MAC[1]
+MAC 字节序（实测 2026-12-22）:
+  raw[0..3] = BLE_MAC[0..3]，raw[4] = BLE_MAC[5]，raw[5] = BLE_MAC[4]
+  依据：raw 01 00 00 01 C8 A0 → 广播 01:00:00:01:A0:C8；
+       raw 01 00 00 01 A0 C8 → 广播 01:00:00:01:C8:A0。
+  用 read_reg 按 16bit 小端取字会看成"整串反转"，那是字节序假象。
 """
 import sys
 import os
@@ -67,35 +69,24 @@ def parse_mac(mac_str):
 
 
 def mac_to_flash(mac):
-    """
-    MAC 字节序重排（来自 dut_hal_mac_store 的逆逻辑）
-    addr[0-5] 是 BLE 看到的 MAC
-    flash[0-5] 是写入 FCDS 的字节
+    """BLE MAC → FCDS 存储字节（末 2 字节互换）。
 
-    flash[0] = addr[2], flash[1] = addr[3]
-    flash[2] = addr[4], flash[3] = addr[5]
-    flash[4] = addr[0], flash[5] = addr[1]
+    实测（2026-12-22，PHY6220 SDK v7.7.0，T7-70300 台架）：
+      写入 raw = 01 00 00 01 C8 A0  → 广播 01:00:00:01:A0:C8
+      写入 raw = 01 00 00 01 A0 C8  → 广播 01:00:00:01:C8:A0
+    即只有最后两个字节（MAC[4]/MAC[5]）互换，前 4 字节原样。
+    早期文档写的"整串反转"是 read_reg 按 16bit 小端取字的假象，实测已纠正。
     """
-    flash = [0] * 6
-    flash[0] = mac[2]
-    flash[1] = mac[3]
-    flash[2] = mac[4]
-    flash[3] = mac[5]
-    flash[4] = mac[0]
-    flash[5] = mac[1]
-    return flash
+    out = list(mac)
+    out[4], out[5] = out[5], out[4]
+    return out
 
 
 def flash_to_mac(flash):
-    """逆变换：FCDS 字节 → BLE MAC（来自 dut_hal_mac_get）"""
-    mac = [0] * 6
-    mac[0] = flash[4]
-    mac[1] = flash[5]
-    mac[2] = flash[0]
-    mac[3] = flash[1]
-    mac[4] = flash[2]
-    mac[5] = flash[3]
-    return mac
+    """FCDS 存储字节 → BLE MAC（末 2 字节互换，自反）"""
+    out = list(flash)
+    out[4], out[5] = out[5], out[4]
+    return out
 
 
 def build_fcds(mac):

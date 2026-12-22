@@ -31,4 +31,22 @@ echo "== 应用官方 board 补丁到 $BOARD_DIR =="
 install_file "src/uart/board_uart.c"
 # 保留 CliRegion 段，启用 ALIOS_CLI_CMD_REGISTER 自注册命令（ccs 等）
 install_file "configs/gcc_csky.ld"
+
+# ── 提高 BLE 发射功率 0dBm → +5dBm（QFN32 档位）──────────────────
+# 目的：弱信号/未精细校准的板子，广播更易被手机（如 OPPO/ColorOS）接收。
+# 幂等：已改过则跳过；用临时文件替换，兼容 macOS/Linux。
+HCI_C="$YOC_WORKSPACE/components/drv_bt_phy6220/phy6220_hci.c"
+if [ -f "$HCI_C" ]; then
+  if grep -q 'g_rfPhyTxPower  = RF_PHY_TX_POWER_5DBM' "$HCI_C"; then
+    echo "  BLE TX power 已是 5DBM（跳过）"
+  elif grep -q 'g_rfPhyTxPower  = RF_PHY_TX_POWER_0DBM' "$HCI_C"; then
+    sed 's/g_rfPhyTxPower  = RF_PHY_TX_POWER_0DBM;/g_rfPhyTxPower  = RF_PHY_TX_POWER_5DBM;/' \
+        "$HCI_C" > "$HCI_C.tmp" && mv "$HCI_C.tmp" "$HCI_C"
+    echo "  BLE TX power: 0DBM -> 5DBM"
+  else
+    echo "  [!!] 未找到 g_rfPhyTxPower 赋值行，跳过 TX power 补丁"
+  fi
+else
+  echo "  (无 drv_bt_phy6220/phy6220_hci.c，跳过 TX power 补丁)"
+fi
 echo "== 完成。重新编译后生效。=="

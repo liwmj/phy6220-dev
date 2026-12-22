@@ -115,6 +115,10 @@ verify_or_fix "board UART 补丁 (rvm_uart_drv_register)" \
 verify_or_fix "board CliRegion 补丁 (KEEP CliRegion)" \
   'grep -qF "KEEP (*(CliRegion))" "$YOC_WORKSPACE/boards/phy6220_evb/configs/gcc_csky.ld"' \
   bash "$SCRIPT_DIR/apply_yoc_patches.sh"
+# BLE 发射功率 +5dBm：与 board 补丁独立检测，确保已装好的旧工作区也会补上
+verify_or_fix "BLE TX power 补丁 (0dBm->+5dBm)" \
+  'grep -q "g_rfPhyTxPower  = RF_PHY_TX_POWER_5DBM" "$YOC_WORKSPACE/components/drv_bt_phy6220/phy6220_hci.c" 2>/dev/null' \
+  bash "$SCRIPT_DIR/apply_yoc_patches.sh"
 
 # ---------- 8. 只提示，不修复 ----------
 start_t

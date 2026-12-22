@@ -92,7 +92,7 @@ rm <设备仓库>/firmware/oui.txt
 |--------|------|------|
 | 1 | `MAC_REGISTRY_DIR` 环境变量 | 产线脚本可显式指定 |
 | 2 | yoc_workspace 内 VERSION 软链解析 | `SOLUTION` → workspace → VERSION 软链 → 真实仓库 → `firmware/` |
-| 3 | `PROJECTS_ROOT` 环境变量 + SOLUTION 名 | 如 `PROJECTS_ROOT=/src SOLUTION=device_gb_t7_70x00` → `/src/device-gb-T7-70X00/firmware/` |
+| 3 | `PROJECTS_ROOT` 环境变量 + SOLUTION 名 | 如 `PROJECTS_ROOT=/src SOLUTION=myapp` → `/src/myapp/firmware/` |
 | 4 | 脚本所在目录 | 兼容旧用法（无 SOLUTION 时回退） |
 
 > **作为开源工具，phy6220-dev 不硬编码任何项目路径。**
@@ -104,7 +104,7 @@ rm <设备仓库>/firmware/oui.txt
 
 ```csv
 mac,sn,board_no,scheme,date
-C8:A0:01:D9:A5:96,BG03H6FY,,A,2026-12-21 12:21
+C8:A0:01:00:00:01,SN0001,,A,2026-12-21 12:21
 AC:DE:48:00:00:01,,0001,B,2026-12-21 12:30
 ```
 
@@ -113,18 +113,18 @@ AC:DE:48:00:00:01,,0001,B,2026-12-21 12:30
 cd phy6220-dev/tools/flasher
 
 # 分配 MAC（方案 A：从 SN 派生并登记）
-python3 mac_manager.py allocate --sn BG03H6FY
+python3 mac_manager.py allocate --sn SN0001
 
 # 分配 MAC（方案 B：递增分配并登记）
 python3 mac_manager.py allocate --board-no 0001
-python3 mac_manager.py allocate --sn BG03H6FY --board-no 0001  # 同时记录 SN 和板号
+python3 mac_manager.py allocate --sn SN0001 --board-no 0001  # 同时记录 SN 和板号
 
 # 查询已分配
-python3 mac_manager.py lookup --sn BG03H6FY
+python3 mac_manager.py lookup --sn SN0001
 python3 mac_manager.py lookup --board-no 0001
 
 # 检查 MAC 是否已登记
-python3 mac_manager.py check --mac C8A001D9A596
+python3 mac_manager.py check --mac C8A001000001
 
 # 列出所有已分配
 python3 mac_manager.py list
@@ -138,7 +138,7 @@ python3 mac_manager.py list
 MAC 从 USB 转串口芯片的**序列号派生**：
 
 ```
-SN (如 "BG03H6FY") → MD5 hash → 取前 3 字节 → 拼 C8:A0:01:xx:xx:xx
+SN (如 "SN0001") → MD5 hash → 取前 3 字节 → 拼 C8:A0:01:xx:xx:xx
 ```
 
 - **OUI 前缀**：`C8:A0:01`（PHY6220 SDK 默认前缀，属于 locally administered 范围）
@@ -152,7 +152,7 @@ SN (如 "BG03H6FY") → MD5 hash → 取前 3 字节 → 拼 C8:A0:01:xx:xx:xx
 cd phy6220-dev/tools/flasher
 
 # 默认从串口 SN 派生（零操作）
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-XXXX SOLUTION=myapp \
     python3 flash_new_prim.py 20
 
 # 手动指定 SN（换板不换线时，用 SN 区分不同板）
@@ -168,7 +168,7 @@ BOARD_SN=MY_BOARD_001 python3 flash_new_prim.py
 cd phy6220-dev/tools/flasher
 
 # 先烧固件（FCDS 留空）
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 flash_new_prim.py
 
 # 再写入指定 MAC（你的 OUI 前缀 + 递增序号）
@@ -224,7 +224,7 @@ echo "批量写入完成"
 cd phy6220-dev/tools/flasher
 
 # 一步到位：进下载 → 烧 boot+prim → 写 FCDS（空时自动）→ 回 APP → 监听确认
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-XXXX SOLUTION=myapp \
     python3 flash_new_prim.py 20
 ```
 
@@ -252,7 +252,7 @@ SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
 python3 check_new_board.py
 
 # 工位 2：烧固件（产线用 --force hard 确保 DTR 可靠）
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 flash_new_prim.py --force hard 6
 
 # 工位 3：写 MAC（产线指定 MAC，递增分配）
@@ -268,7 +268,7 @@ python3 quick_check.py                         # APP 运行确认
 
 ```bash
 # 软入口升级（不接 DTR 线，靠 AT+REBOOT）
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 flash_new_prim.py --force soft 20
 
 # flash_new_prim.py 会检测 FCDS 已有数据 → 跳过，保留原有 MAC
@@ -321,7 +321,7 @@ FOTA 差分配置（config.yaml `diff` 段）：
 - 缓冲：RAM 18KB + Flash 4KB
 - 扇区大小：4096 字节
 
-### OTA 升级流程（国强标 IF-12）
+### OTA 升级流程（IF-12）
 
 ```
 手机 BLE                    设备 APP                    Bootloader
@@ -352,17 +352,17 @@ FOTA 差分配置（config.yaml `diff` 段）：
   │                           │←──────────────────────────│
 ```
 
-### OTA 模块实现（gb_ota.c / gb_ota.h）
+### OTA 模块实现（ota.c / ota.h）
 
-每个设备项目的 `app/src/gb_ota.c` 实现了 OTA 分区写入逻辑：
+每个设备项目的 `app/src/ota.c` 实现了 OTA 分区写入逻辑：
 
 | 函数 | 对应 IF-12 OpCode | 说明 |
 |------|------------------|------|
-| `gb_ota_init()` | — | 初始化 OTA 模块（app_main 启动时调用） |
-| `gb_ota_ready()` | 0x70 READY | 打开 misc 分区，全量擦除 |
-| `gb_ota_chunk(offset, data, len)` | 0x74 CHUNK | 分片写入 misc（偏移+8KB 头部跳过，回读校验） |
-| `gb_ota_finish()` | — | 重启，bootloader 从 misc 写入 prim |
-| `gb_ota_progress()` | 0x77 PROGRESS | 返回写入进度百分比 |
+| `ota_init()` | — | 初始化 OTA 模块（app_main 启动时调用） |
+| `ota_ready()` | 0x70 READY | 打开 misc 分区，全量擦除 |
+| `ota_chunk(offset, data, len)` | 0x74 CHUNK | 分片写入 misc（偏移+8KB 头部跳过，回读校验） |
+| `ota_finish()` | — | 重启，bootloader 从 misc 写入 prim |
+| `ota_progress()` | 0x77 PROGRESS | 返回写入进度百分比 |
 
 misc 分区写入策略（与 ble_host/ota_server.c 一致）：
 - 前 2 个 sector（8KB）保留给 OTA 元数据
@@ -393,12 +393,12 @@ misc 分区写入策略（与 ble_host/ota_server.c 一致）：
 `new_project.sh` 创建的新项目默认继承 board 的 OTA 分区配置（misc + prim update:FULL）。
 模板 package.yaml 已加 `partition` 依赖，确保 `partition_open/write/erase` API 可用。
 
-新项目需要自行实现 OTA 传输逻辑（参考 T7-70X00 的 `gb_ota.c`）：
+新项目需要自行实现 OTA 传输逻辑（参考示例项目的 OTA 模块）：
 
 1. 在 `package.yaml` 的 `depends` 中确保有 `partition: v8.1.0`
-2. 创建 `app/src/gb_ota.c` 和 `app/include/gb_ota.h`（可从 T7-70X00 复制）
-3. 在 `app_main.c` 中调用 `gb_ota_init()`
-4. 在协议分发中处理 IF-12 OpCode（0x6E~0x78），调用 `gb_ota_ready/chunk/finish`
+2. 创建 `app/src/ota.c` 和 `app/include/ota.h`（参考示例实现）
+3. 在 `app_main.c` 中调用 `ota_init()`
+4. 在协议分发中处理 IF-12 OpCode（0x6E~0x78），调用 `ota_ready/chunk/finish`
 
 ### 端到端 OTA 真机验证
 
@@ -409,18 +409,18 @@ bootloader 从 misc 拷贝到 prim 的逻辑在预编译二进制中，无法看
 
 ```bash
 cd phy6220-dev/tools/flasher
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-XXXX SOLUTION=myapp \
     python3 flash_new_prim.py 20
 ```
 
-串口确认旧版本号：`### T7-70X00 T7-70400 ... fw=1.0.0 ###`
+串口确认旧版本号：`### myapp A100 ... fw=1.0.0 ###`
 
 **步骤 2：修改版本号，编译新固件**
 
 ```bash
 # 修改 VERSION 文件为 1.0.1
-echo "1.0.1" > device-gb-T7-70X00/VERSION
-cd device-gb-T7-70X00 && bash tools/build_model.sh 70400
+echo "1.0.1" > myapp-repo/VERSION
+cd myapp-repo && bash tools/build.sh A100
 ```
 
 **步骤 3：通过 BLE 发起 OTA（手机/脚本）**
@@ -448,7 +448,7 @@ OTA 过程中串口应输出：
 
 重启后串口应输出新版本号：
 ```
-### T7-70X00 T7-70400 ... fw=1.0.1 ###
+### myapp A100 ... fw=1.0.1 ###
 ```
 
 **验证检查清单**：
@@ -470,7 +470,7 @@ OTA 过程中串口应输出：
 ### 本地逻辑测试（无需设备）
 
 ```bash
-cd device-gb-T7-70X00
+cd myapp-repo
 python3 tools/test_ota_logic.py
 ```
 
@@ -527,11 +527,11 @@ python3 recover.py all      # 恢复 bomtb + boot（全量恢复，不碰 FCDS�
 cd phy6220-dev/tools/flasher
 
 # 方案 A：自生成模式，指定 SN
-SERIAL_PORT=/dev/cu.usbserial-BG03H6FY SOLUTION=device_gb_t7_70x00 \
-    python3 production_check.py --sn BG03H6FY
+SERIAL_PORT=/dev/cu.usbserial-XXXX SOLUTION=myapp \
+    python3 production_check.py --sn SN0001
 
 # 方案 B：购买 OUI 模式，指定板号
-SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=device_gb_t7_70x00 \
+SERIAL_PORT=/dev/cu.usbserial-xxxx SOLUTION=myapp \
     python3 production_check.py --board-no 0001
 
 # 跳过 APP 监听（只检 FCDS + bomtb + MAC）
@@ -540,14 +540,14 @@ python3 production_check.py --skip-app
 
 输出示例：
 ```
-[CHECK 1/5] FCDS 校验 ...... [PASS] mac=C8:A0:01:D9:A5:96 fcds_word0=0x01D9A5C8
-[CHECK 2/5] MAC 唯一性 ...... [PASS] 新登记: mac=C8:A0:01:D9:A5:96 sn=BG03H6FY scheme=A
+[CHECK 1/5] FCDS 校验 ...... [PASS] mac=C8:A0:01:00:00:01 fcds_word0=0x01000001
+[CHECK 2/5] MAC 唯一性 ...... [PASS] 新登记: mac=C8:A0:01:00:00:01 sn=SN0001 scheme=A
 [CHECK 3/5] bomtb 完整性 ...... [PASS] bomtb[0]=0x00000001 bomtb[8]=0x1FFF2000
-[CHECK 4/5] APP 运行 ...... [PASS] bytes=287 first_line=### T7-70X00 T7-70400 (Dec 21 2026) ###
-[CHECK 5/5] 固件版本 ...... [PASS] expected=1.0.0 in_output=True solution=device_gb_t7_70x00
+[CHECK 4/5] APP 运行 ...... [PASS] bytes=287 first_line=### myapp A100 (Dec 21 2026) ###
+[CHECK 5/5] 固件版本 ...... [PASS] expected=1.0.0 in_output=True solution=myapp
 
   通过: 5/5  失败: 0/5
-  MAC: C8:A0:01:D9:A5:96
+  MAC: C8:A0:01:00:00:01
   方案: A (auto SN)
 ```
 
@@ -556,7 +556,7 @@ python3 production_check.py --skip-app
 ### 手动自检清单（人工核对）
 
 - [ ] `check_new_board.py` 能进下载、bomtb 校验通过
-- [ ] `flash_new_prim.py` 烧录成功，上电打印业务日志（如 `### T7-70X00 ###`）
+- [ ] `flash_new_prim.py` 烧录成功，上电打印业务日志（如 `### myapp ###`）
 - [ ] `write_fcds.py` 已写入**本板唯一** MAC（方案 B）
 - [ ] `check_fcds.py` 读回 MAC 与贴标/记录一致
 - [ ] `quick_check.py` APP 运行正常
